@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>备忘录 · 🦌❤️🐶</title>
-<link rel="stylesheet" href="../assets/common.css?v=20261222-title">
+<link rel="stylesheet" href="../assets/common.css?v=20261222-sync2">
 <style>
   .page{max-width:1180px; margin:0 auto; padding:24px 24px 56px}
   .bar{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:18px}
@@ -105,9 +105,9 @@
   <div class="cols" id="cols"></div>
 </div>
 
-<script src="../assets/common.js?v=20261222-title"></script>
+<script src="../assets/common.js?v=20261222-sync2"></script>
 <script>
-const store = createStore('puppy-memo', 'memos');
+const store = createSyncedStore('memo', createStore('puppy-memo', 'memos'));
 const OWNERS = ['deer', 'dog'];
 const state = { memos: [], filter: 'all', editing: null };
 
@@ -330,6 +330,8 @@ document.getElementById('importFile').onchange = async e => {
     state.memos = state.memos.concat(seeded);
   }
   renderAll();
+  store.onRemote(function(list){ state.memos = list; if(state.editing) renderStats(); else renderAll(); });
+  store.pull();
 })();
 </script>
 </body>

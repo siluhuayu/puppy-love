@@ -24,6 +24,7 @@ function renderNav(active, base){
     </div>
     <div class="nav-right">
       <span class="who">${authorBadge('deer')}${authorBadge('dog')}</span>
+      ${Sync.buttonHTML()}
       <span class="days">在一起 <b>${days}</b> 天</span>
     </div>
   </header>`;
@@ -74,6 +75,13 @@ function createStore(dbName, storeName){
       return new Promise((res, rej)=>{
         const req = tx('readwrite').put(rec);
         req.onsuccess = () => res(); req.onerror = () => rej(req.error);
+      });
+    },
+    get(id){
+      if(!db) return Promise.resolve(fallback.find(r=>r.id===id) || null);
+      return new Promise((res, rej)=>{
+        const req = tx('readonly').get(id);
+        req.onsuccess = () => res(req.result || null); req.onerror = () => rej(req.error);
       });
     },
     remove(id){
@@ -232,3 +240,462 @@ function authorBadge(a){
   return '<span class="author-badge ' + x.key + '">' + x.emoji + ' ' + x.name + '</span>';
 }
 function authorClass(a){ return AUTHORS[a] ? ' by-' + a : ''; }
+
+/* ============================================================
+   GitHub 同步：每次保存自动提交到私有仓库
+   - 文字：data/<模块>.json      照片：data/photos/<哈希>.jpg
+   - 页面从仓库直接读取最新数据，不依赖重新部署
+   ============================================================ */
+var Sync = (function(){
+  var CFG_KEY = 'puppy-sync-config';
+  var LABEL = {world:'世界地图', china:'中国地图', calendar:'恋爱日历', mailbox:'信箱', memo:'备忘录'};
+  var MIME = {jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp', gif:'image/gif'};
+  var status = 'off', lastError = '', lastOk = 0, busy = 0, lastPull = 0, roundErr = null;
+  var stores = [], photoCache = null;
+
+  function cfg(){
+    try{
+      var c = JSON.parse(localStorage.getItem(CFG_KEY));
+      if(c && c.owner && c.repo && c.token){
+        return {owner:c.owner, repo:c.repo, token:c.token, branch:c.branch || 'main',
+                api:(c.api || 'https://api.github.com').replace(/\/+$/, '')};
+      }
+    }catch(e){}
+    return null;
+  }
+  function setCfg(c){ if(c) localStorage.setItem(CFG_KEY, JSON.stringify(c)); else localStorage.removeItem(CFG_KEY); }
+  function enabled(){ return !!cfg(); }
+
+  /* ---------- 编码工具 ---------- */
+  function b64encodeUtf8(str){
+    var bytes = new TextEncoder().encode(str), bin = '', CH = 0x8000;
+    for(var i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    return btoa(bin);
+  }
+  function b64decodeUtf8(b64){
+    var bin = atob(String(b64).replace(/\s/g, '')), bytes = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function strHash(str){
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for(var i = 0; i < str.length; i++){
+      var ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0') + str.length.toString(36);
+  }
+  function blobToDataURL(blob){
+    return new Promise(function(res, rej){ var r = new FileReader(); r.onload = function(){ res(r.result); }; r.onerror = rej; r.readAsDataURL(blob); });
+  }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+  /* ---------- GitHub API ---------- */
+  function explain(code, msg){
+    if(code === 401) return '令牌无效或已过期，请在同步设置里重新填写';
+    if(code === 403) return /rate limit/i.test(msg) ? 'GitHub 请求太频繁，请稍后再试' : '令牌没有写入权限（需要 Contents：Read and write）';
+    if(code === 409) return '同时有人在保存，正在重试';
+    return 'GitHub 返回 ' + code + (msg ? '：' + msg : '');
+  }
+  function contentsPath(p){ return '/contents/' + p.split('/').map(encodeURIComponent).join('/'); }
+  async function gh(path, opt){
+    opt = opt || {};
+    var c = cfg(); if(!c) throw new Error('还没有设置同步');
+    var headers = {'Authorization': 'Bearer ' + c.token,
+                   'Accept': opt.raw ? 'application/vnd.github.raw' : 'application/vnd.github+json'};
+    if(opt.body) headers['Content-Type'] = 'application/json';
+    var res;
+    try{
+      res = await fetch(c.api + '/repos/' + encodeURIComponent(c.owner) + '/' + encodeURIComponent(c.repo) + path,
+        {method: opt.method || 'GET', cache: 'no-store', headers: headers, body: opt.body ? JSON.stringify(opt.body) : undefined});
+    }catch(e){
+      var ne = new Error(navigator.onLine === false ? '网络已断开，恢复后会自动同步' : '连不上 GitHub，请检查网络');
+      ne.network = true; throw ne;
+    }
+    if(res.status === 404) return null;
+    if(!res.ok){
+      var msg = ''; try{ msg = (await res.json()).message || ''; }catch(e){}
+      var err = new Error(explain(res.status, msg)); err.status = res.status; err.raw = msg; throw err;
+    }
+    return opt.raw ? res.blob() : res.json();
+  }
+  async function getDoc(module){
+    var c = cfg(), p = 'data/' + module + '.json', ref = '?ref=' + encodeURIComponent(c.branch);
+    var meta = await gh(contentsPath(p) + ref);
+    if(!meta) return {doc: null, sha: null};
+    var text;
+    if(meta.content && meta.encoding === 'base64') text = b64decodeUtf8(meta.content);
+    else text = await (await gh(contentsPath(p) + ref, {raw: true})).text();
+    var doc;
+    try{ doc = JSON.parse(text); }catch(e){ throw new Error('仓库里的 ' + p + ' 不是有效的 JSON，可能被手动改坏了'); }
+    if(!doc || typeof doc !== 'object') doc = {};
+    if(!Array.isArray(doc.records)) doc.records = [];
+    return {doc: doc, sha: meta.sha};
+  }
+  function putFile(p, b64, sha, message){
+    var c = cfg(), body = {message: message, content: b64, branch: c.branch};
+    if(sha) body.sha = sha;
+    return gh(contentsPath(p), {method: 'PUT', body: body});
+  }
+
+  /* ---------- 照片：仓库里单独存文件，本机缓存 ---------- */
+  async function photos(){
+    if(!photoCache){ photoCache = createStore('puppy-photo-cache', 'photos'); await photoCache.init(); }
+    return photoCache;
+  }
+  async function toRemoteRec(rec){
+    var pc = await photos(), out = [], list = Array.isArray(rec.photos) ? rec.photos : [];
+    for(var i = 0; i < list.length; i++){
+      var p = list[i];
+      if(typeof p !== 'string') continue;
+      if(p.indexOf('data:') !== 0){ out.push(p); continue; }
+      var m = p.match(/^data:(image\/[a-z0-9.+-]+);base64,(.*)$/i);
+      if(!m) continue;
+      var ext = /png/i.test(m[1]) ? 'png' : /webp/i.test(m[1]) ? 'webp' : /gif/i.test(m[1]) ? 'gif' : 'jpg';
+      var path = 'data/photos/' + strHash(p) + '.' + ext;
+      if(!(await pc.get(path))){
+        try{ await putFile(path, m[2], null, '上传照片'); }
+        catch(e){ if(!(e.status === 422 && /sha/i.test(e.raw || ''))) throw e; }
+        await pc.put({id: path, data: p});
+      }
+      out.push(path);
+    }
+    return Object.assign({}, rec, {photos: out, _u: Date.now()});
+  }
+  async function fromRemoteRec(rr){
+    var pc = await photos(), c = cfg(), out = [], list = Array.isArray(rr.photos) ? rr.photos : [];
+    for(var i = 0; i < list.length; i++){
+      var p = list[i];
+      if(typeof p !== 'string') continue;
+      if(p.indexOf('data:') === 0){ out.push(p); continue; }
+      var hit = await pc.get(p);
+      if(!hit){
+        try{
+          var blob = await gh(contentsPath(p) + '?ref=' + encodeURIComponent(c.branch), {raw: true});
+          if(!blob) continue;
+          var ext = (p.split('.').pop() || 'jpg').toLowerCase();
+          hit = {id: p, data: await blobToDataURL(new Blob([blob], {type: MIME[ext] || 'image/jpeg'}))};
+          await pc.put(hit);
+        }catch(e){ if(e.network) throw e; console.warn('[同步] 照片下载失败', p, e); continue; }
+      }
+      out.push(hit.data);
+    }
+    return Object.assign({}, rr, {photos: out});
+  }
+
+  /* ---------- 写入 json（冲突自动重试合并） ---------- */
+  function recTitle(r){ return r.title || (r.text ? String(r.text).replace(/\s+/g, ' ').slice(0, 20) : '') || r.date || ''; }
+  function commitMessage(module, ops){
+    var label = LABEL[module] || module;
+    if(ops.length === 1){
+      var o = ops[0];
+      if(o.t === 'del') return '[' + label + '] 删除一条记录';
+      var a = window.AUTHORS && AUTHORS[o.rec.author || o.rec.owner];
+      return '[' + label + '] ' + (a ? a.name + ' ' : '') + '保存「' + recTitle(o.rec) + '」';
+    }
+    return '[' + label + '] 同步 ' + ops.length + ' 条改动';
+  }
+  async function commitOps(module, ops){
+    var path = 'data/' + module + '.json';
+    for(var attempt = 0; attempt < 6; attempt++){
+      var got = await getDoc(module);
+      var doc = got.doc || {records: []};
+      ops.forEach(function(o){
+        if(o.t === 'put'){
+          var idx = doc.records.findIndex(function(r){ return r && r.id === o.rec.id; });
+          if(idx >= 0) doc.records[idx] = o.rec; else doc.records.push(o.rec);
+        } else {
+          doc.records = doc.records.filter(function(r){ return r && r.id !== o.id; });
+        }
+      });
+      var out = {version: 1, module: module, updatedAt: new Date().toISOString(), records: doc.records};
+      try{
+        await putFile(path, b64encodeUtf8(JSON.stringify(out, null, 2)), got.sha, commitMessage(module, ops));
+        return out;
+      }catch(e){
+        var conflict = e.status === 409 || (e.status === 422 && /sha/i.test(e.raw || ''));
+        if(!conflict) throw e;
+        await sleep(250 + Math.random() * 600 * (attempt + 1));
+      }
+    }
+    throw new Error('同时保存的人太多，稍后会自动再试');
+  }
+
+  /* ---------- 状态显示 ---------- */
+  function pendingCount(){
+    var n = 0;
+    for(var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i);
+      if(k && k.indexOf('puppy-sync-q-') === 0){ try{ n += (JSON.parse(localStorage.getItem(k)) || []).length; }catch(e){} }
+    }
+    return n;
+  }
+  function statusText(){
+    if(!enabled()) return {cls: 'off', txt: '未开启同步'};
+    if(status === 'syncing' || (status === 'off' && stores.length)) return {cls: 'syncing', txt: '同步中…'};
+    if(status === 'error') return {cls: 'error', txt: '同步失败'};
+    if(lastOk){
+      var d = new Date(lastOk);
+      return {cls: 'ok', txt: '已同步 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')};
+    }
+    return {cls: 'ok', txt: '已开启同步'};
+  }
+  function buttonHTML(){
+    var s = statusText();
+    return '<button class="sync-btn ' + s.cls + '" id="syncBtn" title="同步设置"><i></i><span>' + s.txt + '</span></button>';
+  }
+  function infoHTML(){
+    var c = cfg(), s = statusText(), n = pendingCount();
+    if(!c) return '<span class="si off">当前未开启：记录只保存在这台设备的浏览器里。</span>';
+    return '<span class="si ' + s.cls + '">' + s.txt + '</span> · 仓库 <b>' + escapeHtml(c.owner + '/' + c.repo) + '</b>（' + escapeHtml(c.branch) + '）'
+      + (n ? ' · 还有 <b>' + n + '</b> 条待上传' : '')
+      + (lastError ? '<div class="se">' + escapeHtml(lastError) + '</div>' : '');
+  }
+  function paint(){
+    var b = document.getElementById('syncBtn');
+    if(b){
+      var s = statusText();
+      b.className = 'sync-btn ' + s.cls;
+      b.title = lastError || '同步设置';
+      b.querySelector('span').textContent = s.txt;
+    }
+    var info = document.getElementById('syncInfo'); if(info) info.innerHTML = infoHTML();
+  }
+  function begin(){ if(busy === 0) roundErr = null; busy++; status = 'syncing'; paint(); }
+  function end(err){
+    busy = Math.max(0, busy - 1);
+    if(err){
+      console.warn('[同步]', err);
+      if(!roundErr) toast('同步失败：' + err.message);
+      roundErr = err;
+    }
+    if(busy === 0){
+      if(roundErr){ status = 'error'; lastError = roundErr.message; }
+      else { status = 'ok'; lastOk = Date.now(); lastError = ''; }
+    }
+    paint();
+  }
+
+  /* ---------- 设置面板 ---------- */
+  function val(id){ var x = document.getElementById(id); return x ? x.value.trim() : ''; }
+  function field(id, label, v, ph){
+    return '<div class="field"><label for="' + id + '">' + label + '</label><input type="text" id="' + id + '" value="'
+      + escapeHtml(v || '') + '" placeholder="' + ph + '" autocomplete="off" spellcheck="false"></div>';
+  }
+  function closePanel(){ var m = document.getElementById('syncModal'); if(m) m.remove(); }
+  function openPanel(){
+    closePanel();
+    var c = cfg() || {}, on = enabled();
+    var el = document.createElement('div');
+    el.className = 'sync-modal'; el.id = 'syncModal';
+    el.innerHTML = '<div class="sync-sheet">'
+      + '<div class="sh-head"><b>☁️ 同步到 GitHub 仓库</b><button class="sh-x" id="syncClose" title="关闭">×</button></div>'
+      + '<div class="sh-body">'
+      + '<p class="sh-desc">开启后，每次保存都会自动写进私有仓库的 <code>data/</code> 文件夹（文字在 json 里，照片在 <code>data/photos/</code>）。露宝和狗狗在各自设备上打开，都能看到最新内容。<br>这些设置只保存在这台设备的浏览器里。</p>'
+      + '<div class="sh-info" id="syncInfo">' + infoHTML() + '</div>'
+      + '<div class="sh-grid">'
+      + field('sOwner', 'GitHub 用户名', c.owner, '例如：silucao')
+      + field('sRepo', '仓库名', c.repo, '例如：puppy-love')
+      + field('sBranch', '分支', c.branch || 'main', 'main')
+      + '<div class="field sh-full"><label for="sToken">访问令牌（Fine-grained token）</label><div class="sh-tok">'
+      + '<input type="password" id="sToken" value="' + escapeHtml(c.token || '') + '" placeholder="github_pat_…" autocomplete="off">'
+      + '<button type="button" class="btn sm" id="sEye">显示</button></div></div>'
+      + '<details class="sh-adv"' + (c.api && c.api !== 'https://api.github.com' ? ' open' : '') + '><summary>高级设置</summary>'
+      + field('sApi', 'API 地址（一般不用改）', c.api || 'https://api.github.com', 'https://api.github.com') + '</details>'
+      + '</div>'
+      + '<div class="sh-acts">'
+      + (on ? '<button class="btn danger" id="sOff">关闭同步</button><button class="btn" id="sLink">复制设置链接给对方</button><button class="btn" id="sNow">立即同步</button>' : '')
+      + '<button class="btn primary" id="sSave">' + (on ? '保存设置' : '连接并开启同步') + '</button>'
+      + '</div>'
+      + '<div class="sh-link" id="sLinkBox" hidden><p>把下面的链接发给对方，在 TA 的设备上打开一次就完成设置。链接里含有令牌，只发给对方本人：</p><textarea readonly id="sLinkText"></textarea></div>'
+      + '</div></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', function(e){ if(e.target === el) closePanel(); });
+    document.getElementById('syncClose').onclick = closePanel;
+    document.getElementById('sEye').onclick = function(){
+      var t = document.getElementById('sToken');
+      t.type = t.type === 'password' ? 'text' : 'password';
+      this.textContent = t.type === 'password' ? '显示' : '隐藏';
+    };
+    document.getElementById('sSave').onclick = saveFromPanel;
+    if(on){
+      document.getElementById('sNow').onclick = function(){ pullAll(true); };
+      document.getElementById('sLink').onclick = copyLink;
+      document.getElementById('sOff').onclick = function(){
+        if(!confirm('关闭后这台设备不再自动上传，仓库里已有的数据不受影响。确定关闭吗？')) return;
+        setCfg(null); clearQueues(); toast('已关闭同步');
+        setTimeout(function(){ location.reload(); }, 600);
+      };
+    }
+  }
+  async function saveFromPanel(){
+    var btn = document.getElementById('sSave');
+    var c = {owner: val('sOwner'), repo: val('sRepo'), branch: val('sBranch') || 'main', token: val('sToken'), api: val('sApi') || 'https://api.github.com'};
+    var m = (c.repo + ' ' + c.owner).match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)/i);
+    if(m){ c.owner = m[1]; c.repo = m[2].replace(/\.git$/, ''); }
+    if(!c.owner || !c.repo || !c.token){ toast('用户名、仓库名和令牌都要填'); return; }
+    btn.disabled = true; btn.textContent = '正在连接…';
+    var old = localStorage.getItem(CFG_KEY);
+    setCfg(c);
+    try{
+      var repo = await gh('');
+      if(!repo) throw new Error('找不到仓库 ' + c.owner + '/' + c.repo + '，或令牌没有这个仓库的权限');
+      if(repo.permissions && repo.permissions.push === false) throw new Error('这个账号对仓库没有写入权限');
+      toast(repo.private === false ? '已连接（注意：这个仓库是公开的）' : '已连接，开始同步');
+      setTimeout(function(){ location.reload(); }, 700);
+    }catch(e){
+      if(old) localStorage.setItem(CFG_KEY, old); else localStorage.removeItem(CFG_KEY);
+      btn.disabled = false; btn.textContent = enabled() ? '保存设置' : '连接并开启同步';
+      toast(e.message);
+      var info = document.getElementById('syncInfo');
+      if(info) info.innerHTML = '<div class="se">' + escapeHtml(e.message) + '</div>';
+    }
+  }
+  function setupLink(){
+    var c = cfg(); if(!c) return '';
+    var payload = {owner: c.owner, repo: c.repo, branch: c.branch, token: c.token};
+    if(c.api !== 'https://api.github.com') payload.api = c.api;
+    var enc = b64encodeUtf8(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return location.href.split('#')[0] + '#sync=' + enc;
+  }
+  function copyLink(){
+    var link = setupLink(), box = document.getElementById('sLinkBox'), ta = document.getElementById('sLinkText');
+    box.hidden = false; ta.value = link; ta.focus(); ta.select();
+    var ok = function(){ toast('设置链接已复制'); };
+    var fallback = function(){ try{ if(document.execCommand('copy')) ok(); }catch(e){} };
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(ok, fallback);
+    else fallback();
+  }
+  function readHash(){
+    var m = location.hash.match(/[#&]sync=([A-Za-z0-9_-]+)/);
+    if(!m) return;
+    try{
+      var s = m[1].replace(/-/g, '+').replace(/_/g, '/');
+      while(s.length % 4) s += '=';
+      var c = JSON.parse(b64decodeUtf8(s));
+      if(c && c.owner && c.repo && c.token){ setCfg(c); sessionStorage.setItem('puppy-sync-welcome', '1'); }
+    }catch(e){ console.warn('设置链接无效', e); }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  function clearQueues(){
+    var ks = [];
+    for(var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); if(k && k.indexOf('puppy-sync-q-') === 0) ks.push(k); }
+    ks.forEach(function(k){ localStorage.removeItem(k); });
+  }
+  function pullAll(force){
+    if(!enabled()) return;
+    if(!force && Date.now() - lastPull < 5000) return;
+    lastPull = Date.now();
+    stores.forEach(function(s){ s.pull(); });
+  }
+
+  readHash();
+  document.addEventListener('click', function(e){ if(e.target.closest && e.target.closest('#syncBtn')) openPanel(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closePanel(); });
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') pullAll(false); });
+  window.addEventListener('online', function(){ pullAll(true); });
+  window.addEventListener('beforeunload', function(e){ if(busy > 0){ e.preventDefault(); e.returnValue = ''; } });
+  function welcome(){
+    if(sessionStorage.getItem('puppy-sync-welcome')){
+      sessionStorage.removeItem('puppy-sync-welcome');
+      setTimeout(function(){ toast('同步设置完成 🎉 正在读取仓库里的记录'); }, 300);
+    }
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', welcome); else welcome();
+
+  return {
+    cfg: cfg, enabled: enabled, begin: begin, end: end, buttonHTML: buttonHTML, openPanel: openPanel,
+    getDoc: getDoc, commitOps: commitOps, toRemoteRec: toRemoteRec, fromRemoteRec: fromRemoteRec,
+    register: function(s){ stores.push(s); }, touch: function(){ lastPull = Date.now(); }
+  };
+})();
+
+/* 把本地存储包一层：本地照常读写，同时排队上传到仓库 */
+function createSyncedStore(module, base){
+  var qKey = 'puppy-sync-q-' + module, listeners = [], chain = Promise.resolve();
+  function getQ(){ try{ return JSON.parse(localStorage.getItem(qKey)) || []; }catch(e){ return []; } }
+  function setQ(q){ if(q.length) localStorage.setItem(qKey, JSON.stringify(q)); else localStorage.removeItem(qKey); }
+  function enqueue(t, id){
+    if(!Sync.enabled()) return;
+    var q = getQ().filter(function(o){ return o.id !== id; });
+    q.push({t: t, id: id, n: Date.now() + Math.random()});
+    setQ(q);
+    run(false);
+  }
+  function run(doPull){
+    var go = function(){ return cycle(doPull); };
+    chain = chain.then(go, go);
+    return chain;
+  }
+  function same(a, b){
+    if(!a || !b) return false;
+    if(a._u !== undefined || b._u !== undefined) return a._u === b._u;
+    return JSON.stringify(Object.assign({}, a, {photos: (a.photos || []).length})) ===
+           JSON.stringify(Object.assign({}, b, {photos: (b.photos || []).length}));
+  }
+  async function applyRemote(doc){
+    var pend = {}; getQ().forEach(function(o){ pend[o.id] = 1; });
+    var local = await base.all(), lm = {}, rids = {}, changed = 0;
+    local.forEach(function(r){ lm[r.id] = r; });
+    var recs = doc.records || [];
+    for(var i = 0; i < recs.length; i++){
+      var rr = recs[i];
+      if(!rr || !rr.id) continue;
+      rids[rr.id] = 1;
+      if(pend[rr.id] || same(lm[rr.id], rr)) continue;
+      await base.put(await Sync.fromRemoteRec(rr)); changed++;
+    }
+    for(var j = 0; j < local.length; j++){
+      if(!rids[local[j].id] && !pend[local[j].id]){ await base.remove(local[j].id); changed++; }
+    }
+    if(changed){
+      var all = await base.all();
+      listeners.forEach(function(f){ try{ f(all); }catch(e){ console.warn(e); } });
+    }
+  }
+  async function cycle(doPull){
+    var c = Sync.cfg();
+    if(!c) return;
+    var joinKey = 'puppy-sync-joined-' + module + '@' + c.owner + '/' + c.repo + '#' + c.branch;
+    var q = getQ();
+    if(!localStorage.getItem(joinKey)){
+      var ids = {}; q.forEach(function(o){ ids[o.id] = 1; });
+      (await base.all()).forEach(function(r){ if(!ids[r.id]) q.push({t: 'put', id: r.id, n: 0}); });
+      setQ(q); doPull = true;
+    }
+    if(!q.length && !doPull) return;
+    Sync.begin();
+    try{
+      var ops = [];
+      if(q.length){
+        var map = {}; (await base.all()).forEach(function(r){ map[r.id] = r; });
+        for(var i = 0; i < q.length; i++){
+          var o = q[i];
+          if(o.t === 'put'){ if(map[o.id]) ops.push({t: 'put', rec: await Sync.toRemoteRec(map[o.id])}); }
+          else ops.push({t: 'del', id: o.id});
+        }
+      }
+      var doc = ops.length ? await Sync.commitOps(module, ops) : ((await Sync.getDoc(module)).doc || {records: []});
+      if(q.length){
+        var done = {}; q.forEach(function(o){ done[o.id + '|' + o.n] = 1; });
+        setQ(getQ().filter(function(o){ return !done[o.id + '|' + o.n]; }));
+      }
+      localStorage.setItem(joinKey, '1');
+      await applyRemote(doc);
+      Sync.end(null);
+    }catch(e){ Sync.end(e); }
+  }
+  var api = {
+    module: module,
+    init: function(){ return base.init(); },
+    all: function(){ return base.all(); },
+    put: async function(rec){ await base.put(rec); enqueue('put', rec.id); },
+    remove: async function(id){ await base.remove(id); enqueue('del', id); },
+    onRemote: function(fn){ listeners.push(fn); },
+    pull: function(){ Sync.touch(); return run(true); }
+  };
+  Sync.register(api);
+  return api;
+}

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>信箱 · 🦌❤️🐶</title>
-<link rel="stylesheet" href="../assets/common.css?v=20261222-title">
+<link rel="stylesheet" href="../assets/common.css?v=20261222-sync2">
 <style>
   .page{max-width:1120px; margin:0 auto; padding:24px 24px 56px}
   .bar{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:20px}
@@ -117,9 +117,9 @@
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="../assets/common.js?v=20261222-title"></script>
+<script src="../assets/common.js?v=20261222-sync2"></script>
 <script>
-const store = createStore('puppy-mailbox', 'letters');
+const store = createSyncedStore('mailbox', createStore('puppy-mailbox', 'letters'));
 const STAMPS = ['💌','🐾','🌸','🫧','🌙','⭐️'];
 const state = {
   letters: [],
@@ -375,6 +375,8 @@ document.getElementById('importFile').onchange = async e => {
     state.letters = state.letters.concat(seeded);
   }
   updateStats(); renderList();
+  store.onRemote(function(list){ state.letters = list; updateStats(); renderList(); if(state.mode === 'read' && state.current && !list.some(function(x){ return x.id === state.current.id; })) closeModal(); });
+  store.pull();
 })();
 </script>
 </body>
