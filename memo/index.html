@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>备忘录 · 🦌❤️🐶</title>
+<link rel="stylesheet" href="../assets/common.css?v=20261222-title">
+<style>
+  .page{max-width:1180px; margin:0 auto; padding:24px 24px 56px}
+  .bar{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:18px}
+  .bar h1{margin:0; font-size:24px; letter-spacing:-.4px; display:flex; align-items:center; gap:9px}
+  .bar .right{margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .seg{display:flex; background:var(--line-soft); padding:3px; border-radius:10px}
+  .seg button{border:none; background:transparent; padding:6px 13px; border-radius:7px; font-size:13px; color:var(--sub); cursor:pointer}
+  .seg button.on{background:#fff; color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(107,60,76,.12)}
+
+  .cols{display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start}
+  .col{background:#fff; border:1px solid var(--line); border-radius:18px; overflow:hidden; box-shadow:0 4px 18px rgba(224,90,126,.06)}
+  .col-head{padding:16px 18px; display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line)}
+  .col.deer .col-head{background:linear-gradient(135deg,var(--deer-soft),#fff 70%); border-top:4px solid var(--deer)}
+  .col.dog  .col-head{background:linear-gradient(135deg,var(--dog-soft),#fff 70%);  border-top:4px solid var(--dog)}
+  .avatar{width:44px; height:44px; border-radius:14px; display:grid; place-items:center; font-size:23px; background:#fff; flex:none}
+  .col.deer .avatar{border:1.5px solid var(--deer-line)}
+  .col.dog  .avatar{border:1.5px solid var(--dog-line)}
+  .col-head h2{margin:0; font-size:17px}
+  .col.deer .col-head h2{color:var(--deer-2)}
+  .col.dog  .col-head h2{color:var(--dog-2)}
+  .col-head .sub{font-size:12px; color:var(--sub); margin-top:3px}
+  .col-head .sub b{color:var(--text)}
+
+  .quick{padding:14px 16px 13px; border-bottom:1px dashed var(--line)}
+  .quick textarea{
+    width:100%; min-height:62px; resize:vertical; padding:9px 11px; border-radius:10px; border:1px solid var(--line);
+    font-size:13px; line-height:1.6; outline:none; background:#fffdfd; color:var(--text);
+  }
+  .col.deer .quick textarea:focus{border-color:var(--deer); box-shadow:0 0 0 3px rgba(212,135,58,.15)}
+  .col.dog  .quick textarea:focus{border-color:var(--dog);  box-shadow:0 0 0 3px rgba(63,143,216,.15)}
+  .quick .row{display:flex; gap:8px; align-items:center; margin-top:8px}
+  .quick .row label{font-size:12px; color:var(--sub)}
+  .quick input[type=date]{padding:5px 8px; border:1px solid var(--line); border-radius:8px; font-size:12px; color:var(--text); background:#fff; outline:none}
+  .addbtn{margin-left:auto; border:none; color:#fff; padding:7px 18px; border-radius:9px; font-size:13px; font-weight:600; cursor:pointer}
+  .col.deer .addbtn{background:var(--deer)} .col.deer .addbtn:hover{background:var(--deer-2)}
+  .col.dog  .addbtn{background:var(--dog)}  .col.dog  .addbtn:hover{background:var(--dog-2)}
+
+  .list{padding:12px 12px 16px; display:flex; flex-direction:column; gap:8px; min-height:140px}
+  .memo{display:flex; gap:10px; padding:11px 12px; border-radius:12px; border:1px solid var(--line); background:#fff; transition:.15s}
+  .memo:hover{box-shadow:0 6px 16px rgba(107,60,76,.08)}
+  .col.deer .memo.pinned{background:var(--deer-soft); border-color:var(--deer-line)}
+  .col.dog  .memo.pinned{background:var(--dog-soft);  border-color:var(--dog-line)}
+  .check{
+    width:20px; height:20px; border-radius:50%; border:2px solid #dccbd1; flex:none; cursor:pointer; margin-top:2px;
+    display:grid; place-items:center; background:#fff; font-size:11px; color:#fff; padding:0; line-height:1;
+  }
+  .col.deer .check:hover{border-color:var(--deer)} .col.dog .check:hover{border-color:var(--dog)}
+  .col.deer .memo.done .check{background:var(--deer); border-color:var(--deer)}
+  .col.dog  .memo.done .check{background:var(--dog);  border-color:var(--dog)}
+  .mbody{flex:1; min-width:0}
+  .txt{font-size:13.5px; line-height:1.7; white-space:pre-wrap; word-break:break-word; color:var(--text)}
+  .memo.done .txt{text-decoration:line-through; color:var(--sub)}
+  .meta{display:flex; gap:8px; align-items:center; margin-top:5px; font-size:11px; color:var(--sub); flex-wrap:wrap}
+  .due{padding:1px 8px; border-radius:999px; background:var(--line-soft); color:var(--sub); font-weight:600}
+  .due.today{background:#fff1d6; color:#a8611f}
+  .due.soon{background:#eef6ea; color:#4c8a3c}
+  .due.over{background:#fde8ea; color:#d9465f}
+  .memo.done .due{background:var(--line-soft); color:var(--sub)}
+  .pin-flag{font-size:11px}
+  .acts{display:flex; gap:2px; align-items:flex-start; opacity:0; transition:.15s; flex:none}
+  .memo:hover .acts, .memo.pinned .acts .pin{opacity:1}
+  .memo:hover .acts{opacity:1}
+  .acts button{border:none; background:transparent; cursor:pointer; font-size:12px; color:var(--sub); padding:3px 6px; border-radius:6px}
+  .acts button:hover{background:var(--line-soft); color:var(--text)}
+  .acts .del:hover{color:#d9465f; background:#fdf0f2}
+  .sep{font-size:11px; color:var(--sub); margin:6px 2px 0; display:flex; align-items:center; gap:8px}
+  .sep::after{content:""; flex:1; height:1px; background:var(--line)}
+  .col .empty{padding:26px 12px}
+
+  .edit-box textarea{width:100%; min-height:70px; resize:vertical; padding:8px 10px; border-radius:9px; border:1px solid var(--accent-line); font-size:13px; line-height:1.6; outline:none}
+  .edit-box .row{display:flex; gap:8px; align-items:center; margin-top:7px; flex-wrap:wrap}
+  .edit-box .row label{font-size:12px; color:var(--sub)}
+  .edit-box input[type=date]{padding:4px 8px; border:1px solid var(--line); border-radius:8px; font-size:12px; outline:none}
+  .edit-box .row .sp{flex:1}
+
+  @media (max-width: 860px){ .cols{grid-template-columns:1fr} }
+  @media (hover:none){ .acts{opacity:1} }
+</style>
+</head>
+<body>
+<div id="nav"></div>
+
+<div class="page">
+  <div class="bar">
+    <h1><span>📝</span>备忘录</h1>
+    <div class="chips" id="stats"></div>
+    <div class="right">
+      <div class="seg" id="filter">
+        <button data-f="all" class="on">全部</button>
+        <button data-f="todo">未完成</button>
+        <button data-f="done">已完成</button>
+      </div>
+      <button class="btn" id="btnExport">导出备份</button>
+      <button class="btn" id="btnImport">导入备份</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </div>
+  <div class="cols" id="cols"></div>
+</div>
+
+<script src="../assets/common.js?v=20261222-title"></script>
+<script>
+const store = createStore('puppy-memo', 'memos');
+const OWNERS = ['deer', 'dog'];
+const state = { memos: [], filter: 'all', editing: null };
+
+function normalize(r){
+  if(!r || !String(r.text || '').trim()) return null;
+  return {
+    id: r.id || uid('m'),
+    owner: AUTHORS[r.owner] ? r.owner : 'deer',
+    text: String(r.text),
+    due: r.due || '',
+    done: !!r.done,
+    pinned: !!r.pinned,
+    createdAt: r.createdAt || Date.now(),
+    doneAt: r.doneAt || null,
+  };
+}
+
+function addDays(str, n){
+  const d = new Date(str + 'T00:00:00'); d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function fmtDay(str){
+  const [y, m, d] = str.split('-').map(Number);
+  return (y !== new Date().getFullYear() ? y + '年' : '') + m + '月' + d + '日';
+}
+function dueInfo(due){
+  if(!due) return null;
+  const t = todayStr();
+  if(due < t)                  return {cls:'over',  txt:'已过期 · ' + fmtDay(due)};
+  if(due === t)                return {cls:'today', txt:'今天'};
+  if(due === addDays(t, 1))    return {cls:'soon',  txt:'明天'};
+  if(due <= addDays(t, 7))     return {cls:'soon',  txt:fmtDay(due)};
+  return {cls:'', txt:fmtDay(due)};
+}
+function fmtCreated(ts){
+  const d = new Date(ts);
+  return (d.getMonth()+1) + '月' + d.getDate() + '日 ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function sortMemos(list){
+  return list.sort((a, b) =>
+    (a.done - b.done) ||
+    (a.done ? (b.doneAt || 0) - (a.doneAt || 0) : 0) ||
+    (b.pinned - a.pinned) ||
+    ((a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : 0) ||
+    (b.createdAt - a.createdAt));
+}
+
+/* ---------- 骨架（只渲染一次，保证输入框内容不丢） ---------- */
+function renderSkeleton(){
+  document.getElementById('cols').innerHTML = OWNERS.map(o => {
+    const a = AUTHORS[o];
+    return '<section class="col ' + o + '" data-owner="' + o + '">'
+      + '<div class="col-head"><div class="avatar">' + a.emoji + '</div><div>'
+      + '<h2>' + a.name + '的备忘录</h2><div class="sub" id="sub-' + o + '"></div></div></div>'
+      + '<div class="quick">'
+      + '<textarea id="q-' + o + '" placeholder="' + a.name + '要记的事…（Enter 添加，Shift+Enter 换行）"></textarea>'
+      + '<div class="row"><label for="d-' + o + '">提醒日期</label><input type="date" id="d-' + o + '">'
+      + '<button class="addbtn" data-owner="' + o + '">添加</button></div></div>'
+      + '<div class="list" id="list-' + o + '"></div></section>';
+  }).join('');
+}
+
+function itemHTML(m){
+  if(state.editing === m.id){
+    return '<div class="memo edit-box" data-id="' + m.id + '"><div class="mbody">'
+      + '<textarea id="e-text">' + escapeHtml(m.text) + '</textarea>'
+      + '<div class="row"><label>提醒日期</label><input type="date" id="e-due" value="' + escapeHtml(m.due) + '">'
+      + '<span class="sp"></span><button class="btn sm cancel">取消</button><button class="btn sm primary save">保存</button></div>'
+      + '</div></div>';
+  }
+  const di = dueInfo(m.due);
+  return '<div class="memo' + (m.done ? ' done' : '') + (m.pinned && !m.done ? ' pinned' : '') + '" data-id="' + m.id + '">'
+    + '<button class="check" title="' + (m.done ? '标记为未完成' : '标记为完成') + '">' + (m.done ? '✓' : '') + '</button>'
+    + '<div class="mbody"><div class="txt">' + escapeHtml(m.text) + '</div>'
+    + '<div class="meta">'
+    + (m.pinned && !m.done ? '<span class="pin-flag">📌 置顶</span>' : '')
+    + (di ? '<span class="due ' + di.cls + '">⏰ ' + di.txt + '</span>' : '')
+    + '<span>' + (m.done && m.doneAt ? '完成于 ' + fmtCreated(m.doneAt) : fmtCreated(m.createdAt)) + '</span>'
+    + '</div></div>'
+    + '<div class="acts">'
+    + (m.done ? '' : '<button class="pin" title="' + (m.pinned ? '取消置顶' : '置顶') + '">' + (m.pinned ? '取消置顶' : '置顶') + '</button>')
+    + '<button class="edit">编辑</button><button class="del">删除</button></div>'
+    + '</div>';
+}
+
+function renderList(o){
+  const mine = state.memos.filter(m => m.owner === o);
+  const todo = mine.filter(m => !m.done).length, done = mine.length - todo;
+  const over = mine.filter(m => !m.done && m.due && m.due < todayStr()).length;
+  document.getElementById('sub-' + o).innerHTML =
+    '<b>' + todo + '</b> 项待办 · <b>' + done + '</b> 项已完成' + (over ? ' · <span style="color:#d9465f">' + over + ' 项已过期</span>' : '');
+
+  let list = sortMemos(mine.slice());
+  if(state.filter === 'todo') list = list.filter(m => !m.done);
+  if(state.filter === 'done') list = list.filter(m => m.done);
+
+  const box = document.getElementById('list-' + o);
+  if(!list.length){
+    const name = AUTHORS[o].name;
+    box.innerHTML = '<div class="empty"><span class="big">' + AUTHORS[o].emoji + '</span>'
+      + (state.filter === 'done' ? name + '还没有完成的事项' : state.filter === 'todo' ? '待办都清空啦 🎉' : name + '的备忘录还是空的<br>在上面写下第一件事吧')
+      + '</div>';
+    return;
+  }
+  let html = '', sepDone = false;
+  for(const m of list){
+    if(state.filter === 'all' && m.done && !sepDone){
+      html += '<div class="sep">已完成 ' + done + '</div>'; sepDone = true;
+    }
+    html += itemHTML(m);
+  }
+  box.innerHTML = html;
+  const ta = document.getElementById('e-text');
+  if(ta && box.contains(ta)){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+}
+
+function renderStats(){
+  const t = o => state.memos.filter(m => m.owner === o && !m.done).length;
+  document.getElementById('stats').innerHTML =
+    '<div class="chip">' + authorBadge('deer') + ' 待办 <b>' + t('deer') + '</b></div>'
+    + '<div class="chip">' + authorBadge('dog') + ' 待办 <b>' + t('dog') + '</b></div>'
+    + '<div class="chip">已完成 <b>' + state.memos.filter(m => m.done).length + '</b></div>';
+}
+function renderAll(){ OWNERS.forEach(renderList); renderStats(); }
+
+/* ---------- 操作 ---------- */
+async function addMemo(o){
+  const ta = document.getElementById('q-' + o), dt = document.getElementById('d-' + o);
+  const text = ta.value.trim();
+  if(!text){ toast('先写点内容吧'); ta.focus(); return; }
+  const rec = normalize({owner: o, text, due: dt.value});
+  await store.put(rec);
+  state.memos.push(rec);
+  ta.value = ''; dt.value = '';
+  renderList(o); renderStats();
+  toast('已添加到' + AUTHORS[o].name + '的备忘录');
+  ta.focus();
+}
+async function update(rec){
+  await store.put(rec);
+  state.memos = state.memos.map(m => m.id === rec.id ? rec : m);
+}
+
+document.getElementById('cols').addEventListener('click', async e => {
+  const add = e.target.closest('.addbtn');
+  if(add){ addMemo(add.dataset.owner); return; }
+  const item = e.target.closest('.memo');
+  if(!item) return;
+  const m = state.memos.find(x => x.id === item.dataset.id);
+  if(!m) return;
+  const o = m.owner;
+
+  if(e.target.closest('.check')){
+    await update({...m, done: !m.done, doneAt: !m.done ? Date.now() : null});
+    renderList(o); renderStats();
+    if(!m.done) toast('完成一件 ✓');
+  } else if(e.target.closest('.pin')){
+    await update({...m, pinned: !m.pinned});
+    renderList(o);
+  } else if(e.target.closest('.edit')){
+    const prev = state.editing ? state.memos.find(x => x.id === state.editing) : null;
+    state.editing = m.id;
+    if(prev && prev.owner !== o) renderList(prev.owner);
+    renderList(o);
+  } else if(e.target.closest('.cancel')){
+    state.editing = null; renderList(o);
+  } else if(e.target.closest('.save')){
+    const text = document.getElementById('e-text').value.trim();
+    if(!text){ toast('内容不能为空'); return; }
+    await update({...m, text, due: document.getElementById('e-due').value});
+    state.editing = null; renderList(o); renderStats();
+    toast('已保存 ✓');
+  } else if(e.target.closest('.del')){
+    if(!confirm('确定删除这条备忘吗？')) return;
+    await store.remove(m.id);
+    state.memos = state.memos.filter(x => x.id !== m.id);
+    if(state.editing === m.id) state.editing = null;
+    renderList(o); renderStats();
+    toast('已删除');
+  }
+});
+
+document.getElementById('cols').addEventListener('keydown', e => {
+  if(e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  if(e.target.matches('.quick textarea')){
+    e.preventDefault(); addMemo(e.target.id.slice(2));
+  } else if(e.target.id === 'e-text' && (e.metaKey || e.ctrlKey)){
+    e.preventDefault(); e.target.closest('.memo').querySelector('.save').click();
+  }
+});
+
+document.getElementById('filter').addEventListener('click', e => {
+  const b = e.target.closest('button[data-f]'); if(!b) return;
+  state.filter = b.dataset.f;
+  document.querySelectorAll('#filter button').forEach(x => x.classList.toggle('on', x === b));
+  renderAll();
+});
+
+document.getElementById('btnExport').onclick = () => exportBackup(state.memos, '备忘录备份_' + todayStr() + '.json');
+document.getElementById('btnImport').onclick = () => document.getElementById('importFile').click();
+document.getElementById('importFile').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const added = await importBackup(f, store, state.memos, normalize);
+    state.memos = state.memos.concat(added);
+    renderAll();
+    toast('已导入 ' + added.length + ' 条备忘');
+  }catch(err){ toast('导入失败：文件格式不正确'); }
+  e.target.value = '';
+};
+
+/* ---------- 启动 ---------- */
+(async function init(){
+  document.getElementById('nav').innerHTML = renderNav('memo', '../');
+  renderSkeleton();
+  await store.init();
+  state.memos = await store.all();
+  if(!state.memos.length){
+    const seeded = await loadSeedRecords('puppy-memo-seeded', store, normalize);
+    state.memos = state.memos.concat(seeded);
+  }
+  renderAll();
+})();
+</script>
+</body>
+</html>

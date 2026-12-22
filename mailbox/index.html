@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>信箱 · 🦌❤️🐶</title>
+<link rel="stylesheet" href="../assets/common.css?v=20261222-title">
+<style>
+  .page{max-width:1120px; margin:0 auto; padding:24px 24px 56px}
+  .bar{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:20px}
+  .bar h1{margin:0; font-size:24px; letter-spacing:-.4px; display:flex; align-items:center; gap:9px}
+  .bar h1 span{font-size:21px}
+  .bar .right{margin-left:auto; display:flex; gap:8px}
+  .search{position:relative; min-width:200px}
+  .search input{
+    width:100%; padding:8px 12px 8px 32px; border-radius:10px; border:1px solid var(--line);
+    font-size:13px; outline:none; background:#fff;
+  }
+  .search input:focus{border-color:var(--accent-3); box-shadow:0 0 0 3px rgba(239,135,166,.18)}
+  .search .ico{position:absolute; left:11px; top:50%; transform:translateY(-50%); color:#c3aeb5; font-size:13px}
+
+  /* 信封列表 */
+  .letters{display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:16px}
+  .letter{
+    position:relative; background:#fff; border:1px solid var(--line); border-radius:14px;
+    padding:16px 17px 14px; cursor:pointer; transition:.18s; overflow:hidden;
+    box-shadow:0 2px 10px rgba(224,90,126,.05);
+  }
+  .letter::before{
+    content:""; position:absolute; left:0; top:0; width:100%; height:4px;
+    background:linear-gradient(90deg,#f7a8be,#e05a7e);
+  }
+  .letter.by-deer::before{background:var(--deer)}
+  .letter.by-dog::before{background:var(--dog)}
+  .letter.by-deer .stamp{background:var(--deer-soft); border-color:var(--deer-line)}
+  .letter.by-dog .stamp{background:var(--dog-soft); border-color:var(--dog-line)}
+  .letter:hover{transform:translateY(-3px); box-shadow:0 14px 30px rgba(224,90,126,.14); border-color:var(--accent-line)}
+  .letter .lt-top{display:flex; align-items:center; gap:8px; margin-bottom:8px}
+  .letter .stamp{
+    width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:15px;flex:none;
+    background:var(--accent-soft); border:1px dashed var(--accent-line);
+  }
+  .letter .lt-title{font-size:15px; font-weight:700; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .letter .lt-date{font-size:11px; color:var(--sub); white-space:nowrap}
+  .letter .lt-body{
+    font-size:13px; color:#6b545c; line-height:1.75; margin-top:4px;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; min-height:20px;
+  }
+  .letter .lt-foot{display:flex; align-items:center; gap:10px; margin-top:11px; font-size:11px; color:var(--sub)}
+  .letter .lt-foot .from{margin-left:auto; font-style:italic}
+  .letter .lt-thumbs{display:flex; gap:4px; margin-top:10px}
+  .letter .lt-thumbs img{width:40px;height:40px;object-fit:cover;border-radius:6px;background:var(--line-soft)}
+  .letter .lt-thumbs .more{
+    width:40px;height:40px;border-radius:6px;background:var(--accent-soft);color:var(--accent-2);
+    display:grid;place-items:center;font-size:11px;font-weight:600;
+  }
+
+  /* 阅读 / 编辑 弹层 */
+  .modal{
+    position:fixed; inset:0; z-index:90; background:rgba(59,35,41,.5);
+    display:none; align-items:flex-start; justify-content:center; padding:34px 20px; overflow-y:auto;
+  }
+  .modal.open{display:flex}
+  .sheet{
+    width:100%; max-width:660px; background:#fff; border-radius:18px; box-shadow:0 24px 70px rgba(0,0,0,.28);
+    overflow:hidden; animation:pop .2s ease-out;
+  }
+  @keyframes pop{from{transform:translateY(10px); opacity:0} to{transform:none; opacity:1}}
+  .sheet-head{
+    padding:16px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px;
+    background:linear-gradient(135deg,#fff6f9,#fff);
+  }
+  .sheet-head .t{font-size:16px; font-weight:700; flex:1}
+  .sheet-body{padding:20px 22px 24px}
+
+  /* 信纸 */
+  .paper{
+    background:
+      linear-gradient(#fff 0 0) padding-box,
+      repeating-linear-gradient(#fff, #fff 31px, #f6e6ec 31px, #f6e6ec 32px);
+    border:1px solid var(--line); border-radius:12px; padding:20px 22px;
+  }
+  .paper .p-title{font-size:19px; font-weight:700; margin-bottom:4px; line-height:32px}
+  .paper .p-meta{font-size:12px; color:var(--sub); line-height:32px; margin-bottom:6px}
+  .paper .p-text{font-size:14px; line-height:32px; white-space:pre-wrap; word-break:break-word; color:#4a373d}
+  .paper .p-sign{text-align:right; font-size:13px; color:var(--accent-2); line-height:32px; margin-top:8px; font-style:italic}
+  .p-photos{display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; margin-top:16px}
+  .p-photos img{width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:10px; cursor:zoom-in; background:var(--line-soft)}
+  .sheet-acts{display:flex; gap:8px; justify-content:flex-end; margin-top:16px}
+
+  @media (max-width: 640px){
+    .page{padding:16px 14px 40px}
+    .bar h1{font-size:20px}
+  }
+</style>
+</head>
+<body>
+<div id="nav"></div>
+
+<div class="page">
+  <div class="bar">
+    <h1><span>💌</span>信箱</h1>
+    <div class="chips">
+      <div class="chip">共 <b id="statLetters">0</b> 封</div>
+      <div class="chip">照片 <b id="statPhotos">0</b> 张</div>
+    </div>
+    <div class="right">
+      <div class="search"><span class="ico">⌕</span><input type="text" id="searchInput" placeholder="搜索标题或内容"></div>
+      <button class="btn primary" id="btnWrite">✎ 写一封信</button>
+      <button class="btn" id="btnExport">导出备份</button>
+      <button class="btn" id="btnImport">导入备份</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </div>
+  <div id="list"></div>
+</div>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script src="../assets/common.js?v=20261222-title"></script>
+<script>
+const store = createStore('puppy-mailbox', 'letters');
+const STAMPS = ['💌','🐾','🌸','🫧','🌙','⭐️'];
+const state = {
+  letters: [],
+  keyword: '',
+  mode: null,        // null | 'read' | 'edit' | 'new'
+  current: null,     // 正在查看/编辑的信件
+  draft: null,
+};
+
+function normalize(r){
+  if(!r) return null;
+  const hasAny = r.title || r.text || (Array.isArray(r.photos) && r.photos.length);
+  if(!hasAny) return null;
+  return {
+    id: r.id || uid('l'),
+    title: r.title || '',
+    date: r.date || todayStr(),
+    sign: r.sign || '',
+    text: r.text || '',
+    stamp: r.stamp || '💌',
+    author: AUTHORS[r.author] ? r.author : '',
+    photos: Array.isArray(r.photos) ? r.photos : [],
+    createdAt: r.createdAt || Date.now()
+  };
+}
+function sorted(){
+  return [...state.letters].sort((a,b)=> (b.date||'').localeCompare(a.date||'') || b.createdAt - a.createdAt);
+}
+function updateStats(){
+  document.getElementById('statLetters').textContent = state.letters.length;
+  document.getElementById('statPhotos').textContent = state.letters.reduce((s,l)=>s+(l.photos||[]).length,0);
+}
+
+/* ---------- 列表 ---------- */
+function renderList(){
+  const kw = state.keyword.trim().toLowerCase();
+  let items = sorted();
+  if(kw) items = items.filter(l =>
+    (l.title||'').toLowerCase().includes(kw) ||
+    (l.text||'').toLowerCase().includes(kw) ||
+    (l.sign||'').toLowerCase().includes(kw) ||
+    (AUTHORS[l.author] ? AUTHORS[l.author].name : '').includes(kw));
+
+  const box = document.getElementById('list');
+  if(!items.length){
+    box.innerHTML = kw
+      ? `<div class="empty">没有找到包含「${escapeHtml(state.keyword)}」的信。</div>`
+      : `<div class="empty"><span class="big">💌</span>信箱还是空的<br>点右上角「写一封信」，留下第一封吧</div>`;
+    return;
+  }
+  box.innerHTML = `<div class="letters">` + items.map(l => {
+    const ph = (l.photos||[]);
+    const thumbs = ph.slice(0,4).map(s=>`<img src="${s}" alt="">`).join('')
+      + (ph.length>4 ? `<div class="more">+${ph.length-4}</div>` : '');
+    return `<div class="letter${authorClass(l.author)}" data-id="${l.id}">
+      <div class="lt-top">
+        <div class="stamp">${escapeHtml(l.stamp || '💌')}</div>
+        <div class="lt-title">${escapeHtml(l.title || '无题')}</div>
+      </div>
+      <div class="lt-body">${escapeHtml((l.text||'').replace(/\s+/g,' ')) || '（没有正文）'}</div>
+      ${ph.length ? `<div class="lt-thumbs">${thumbs}</div>` : ''}
+      <div class="lt-foot">
+        ${authorBadge(l.author)}
+        <span class="lt-date">${escapeHtml(l.date||'')}</span>
+        ${ph.length ? `<span>📷 ${ph.length}</span>` : ''}
+        ${l.sign ? `<span class="from">— ${escapeHtml(l.sign)}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('') + `</div>`;
+
+  box.querySelectorAll('.letter').forEach(el => el.onclick = () => openRead(el.dataset.id));
+}
+
+/* ---------- 弹层 ---------- */
+const modal = document.getElementById('modal'), sheet = document.getElementById('sheet');
+function closeModal(){
+  modal.classList.remove('open');
+  state.mode = null; state.current = null; state.draft = null;
+}
+modal.addEventListener('click', e => { if(e.target === modal) closeModal(); });
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && modal.classList.contains('open') && !document.getElementById('lightbox')?.classList.contains('open')) closeModal();
+});
+
+function openRead(id){
+  const l = state.letters.find(x => x.id === id);
+  if(!l) return;
+  state.mode = 'read'; state.current = l;
+  sheet.innerHTML = `
+    <div class="sheet-head">
+      <div class="stamp" style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:15px;background:var(--accent-soft);border:1px dashed var(--accent-line)">${escapeHtml(l.stamp||'💌')}</div>
+      <div class="t">${escapeHtml(l.title || '无题')}</div>
+      <button class="btn sm" id="closeBtn">关闭</button>
+    </div>
+    <div class="sheet-body">
+      <div class="paper">
+        <div class="p-title">${escapeHtml(l.title || '无题')}</div>
+        <div class="p-meta">${authorBadge(l.author)} ${escapeHtml(l.date || '')}</div>
+        <div class="p-text">${escapeHtml(l.text || '')}</div>
+        ${l.sign ? `<div class="p-sign">— ${escapeHtml(l.sign)}</div>` : ''}
+      </div>
+      ${(l.photos||[]).length ? `<div class="p-photos">${l.photos.map(s=>`<img src="${s}" alt="">`).join('')}</div>` : ''}
+      <div class="sheet-acts">
+        <button class="btn sm danger" id="delBtn">删除</button>
+        <button class="btn sm primary" id="editBtn">编辑</button>
+      </div>
+    </div>`;
+  modal.classList.add('open');
+  document.getElementById('closeBtn').onclick = closeModal;
+  document.getElementById('editBtn').onclick = () => openEdit(l);
+  document.getElementById('delBtn').onclick = async () => {
+    if(!confirm('确定删除这封信吗？删除后无法恢复。')) return;
+    await store.remove(l.id);
+    state.letters = state.letters.filter(x => x.id !== l.id);
+    closeModal(); updateStats(); renderList();
+    toast('已删除');
+  };
+  sheet.querySelectorAll('.p-photos img').forEach(img => img.onclick = () => openLightbox(img.src));
+}
+
+function openEdit(letter){
+  state.mode = letter ? 'edit' : 'new';
+  state.draft = letter
+    ? {...letter, photos:[...(letter.photos||[])]}
+    : {id:null, title:'', date: todayStr(), sign:'', text:'', stamp:'💌', photos:[], author: defaultAuthor()};
+  renderEdit();
+  modal.classList.add('open');
+}
+
+function renderEdit(){
+  const d = state.draft;
+  sheet.innerHTML = `
+    <div class="sheet-head">
+      <div class="t">${state.mode === 'new' ? '写一封信' : '编辑这封信'}</div>
+      <button class="btn sm" id="closeBtn">关闭</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label>写信人</label>
+        ${authorPickerHTML(d.author)}
+      </div>
+      <div class="field">
+        <label>信封贴纸</label>
+        <div class="moods" id="stamps" style="display:flex;gap:6px;flex-wrap:wrap">
+          ${STAMPS.map(s=>`<button data-s="${s}" class="${d.stamp===s?'on':''}" style="border:1px solid var(--line);background:${d.stamp===s?'var(--accent-soft)':'#fff'};border-color:${d.stamp===s?'var(--accent)':'var(--line)'};border-radius:9px;font-size:16px;width:36px;height:32px;cursor:pointer;padding:0">${s}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field"><label>标题</label>
+        <input type="text" id="fTitle" maxlength="60" placeholder="例如：写给三年后的我们" value="${escapeHtml(d.title)}"></div>
+      <div class="field"><label>日期</label>
+        <input type="date" id="fDate" value="${escapeHtml(d.date)}"></div>
+      <div class="field"><label>正文</label>
+        <textarea id="fText" style="min-height:190px" placeholder="亲爱的……">${escapeHtml(d.text)}</textarea></div>
+      <div class="field"><label>署名</label>
+        <input type="text" id="fSign" maxlength="30" placeholder="例如：爱你的狗狗" value="${escapeHtml(d.sign)}"></div>
+      <div class="field">
+        <label>图片</label>
+        <div class="dropzone" id="dz">点击选择图片，或把图片拖到这里<br>支持多选，自动压缩后存在本地</div>
+        <input type="file" id="fFiles" accept="image/*" multiple hidden>
+        <div class="thumbs" id="thumbs">
+          ${d.photos.map((s,i)=>`<div class="thumb"><img src="${s}" alt=""><button data-i="${i}" class="rmPhoto">×</button></div>`).join('')}
+        </div>
+      </div>
+      <div class="sheet-acts">
+        <button class="btn sm" id="cancelBtn">取消</button>
+        <button class="btn sm primary" id="saveBtn">${state.mode === 'new' ? '寄出' : '保存'}</button>
+      </div>
+    </div>`;
+  bindEdit();
+}
+
+function captureEdit(){
+  const t = document.getElementById('fTitle');
+  if(!t) return;
+  const d = state.draft;
+  d.title = t.value; d.date = document.getElementById('fDate').value;
+  d.text = document.getElementById('fText').value; d.sign = document.getElementById('fSign').value;
+}
+
+function bindEdit(){
+  const d = state.draft;
+  document.getElementById('closeBtn').onclick = closeModal;
+  document.getElementById('cancelBtn').onclick = () => {
+    if(state.mode === 'edit' && state.current) openRead(state.current.id);
+    else closeModal();
+  };
+  document.querySelectorAll('.sheet-body .ap').forEach(b => b.onclick = () => {
+    captureEdit(); d.author = b.dataset.author; renderEdit();
+  });
+  document.querySelectorAll('#stamps button').forEach(b => b.onclick = () => {
+    captureEdit(); d.stamp = b.dataset.s; renderEdit();
+  });
+
+  const dz = document.getElementById('dz'), files = document.getElementById('fFiles');
+  dz.onclick = () => files.click();
+  files.onchange = async () => {
+    captureEdit();
+    d.photos = d.photos.concat(await readImageFiles(files.files));
+    renderEdit();
+  };
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('drag'); };
+  dz.ondragleave = () => dz.classList.remove('drag');
+  dz.ondrop = async e => {
+    e.preventDefault(); dz.classList.remove('drag');
+    captureEdit();
+    d.photos = d.photos.concat(await readImageFiles(e.dataTransfer.files));
+    renderEdit();
+  };
+  document.querySelectorAll('.rmPhoto').forEach(b => b.onclick = () => {
+    captureEdit(); d.photos.splice(+b.dataset.i, 1); renderEdit();
+  });
+
+  document.getElementById('saveBtn').onclick = async () => {
+    captureEdit();
+    const rec = normalize({...d, id: d.id || undefined});
+    if(!rec){ toast('写点内容，或者加一张图片吧'); return; }
+    if(!rec.author) rec.author = defaultAuthor();
+    rememberAuthor(rec.author);
+    await store.put(rec);
+    if(d.id) state.letters = state.letters.map(x => x.id === rec.id ? rec : x);
+    else state.letters.push(rec);
+    updateStats(); renderList();
+    toast(state.mode === 'new' ? '已寄出 💌' : '已保存 ✓');
+    openRead(rec.id);
+  };
+}
+
+/* ---------- 事件 ---------- */
+document.getElementById('btnWrite').onclick = () => openEdit(null);
+document.getElementById('searchInput').addEventListener('input', e => {
+  state.keyword = e.target.value; renderList();
+});
+document.getElementById('btnExport').onclick = () => exportBackup(state.letters, `信箱备份_${todayStr()}.json`);
+document.getElementById('btnImport').onclick = () => document.getElementById('importFile').click();
+document.getElementById('importFile').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const added = await importBackup(f, store, state.letters, normalize);
+    state.letters = state.letters.concat(added);
+    updateStats(); renderList();
+    toast(`已导入 ${added.length} 封信`);
+  }catch(err){ toast('导入失败：文件格式不正确'); }
+  e.target.value = '';
+};
+
+/* ---------- 启动 ---------- */
+(async function init(){
+  document.getElementById('nav').innerHTML = renderNav('mailbox', '../');
+  await store.init();
+  state.letters = await store.all();
+  if(!state.letters.length){
+    const seeded = await loadSeedRecords('puppy-mailbox-seeded', store, normalize);
+    state.letters = state.letters.concat(seeded);
+  }
+  updateStats(); renderList();
+})();
+</script>
+</body>
+</html>

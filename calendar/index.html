@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>恋爱日历 · 🦌❤️🐶</title>
+<link rel="stylesheet" href="../assets/common.css?v=20261222-title">
+<style>
+  .layout{display:grid; grid-template-columns:minmax(0,1fr) 400px; height:calc(100vh - var(--nav-h))}
+  .cal-wrap{overflow-y:auto; padding:20px 24px 40px; min-height:0}
+
+  .cal-head{display:flex; align-items:center; gap:14px; margin-bottom:18px; flex-wrap:wrap}
+  .year-switch{display:flex; align-items:center; gap:4px}
+  .year-switch button{
+    width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:#fff;
+    cursor:pointer;font-size:15px;color:var(--sub);
+  }
+  .year-switch button:hover:not(:disabled){background:var(--accent-soft); color:var(--accent-2); border-color:var(--accent-line)}
+  .year-switch button:disabled{opacity:.35; cursor:not-allowed}
+  .year-switch .y{font-size:20px; font-weight:700; min-width:76px; text-align:center; letter-spacing:-.5px}
+
+  .months{display:grid; grid-template-columns:repeat(auto-fill,minmax(248px,1fr)); gap:16px}
+  .month{
+    background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px 13px 10px;
+    box-shadow:0 2px 10px rgba(224,90,126,.05);
+  }
+  .month.off{opacity:.45}
+  .month h3{margin:0 0 10px; font-size:14px; display:flex; align-items:center; gap:7px}
+  .month h3 .mi{color:var(--accent); font-weight:700; font-size:16px}
+  .month h3 .cnt{
+    margin-left:auto; font-size:11px; font-weight:600; color:var(--accent-2);
+    background:var(--accent-soft); padding:1px 8px; border-radius:999px;
+  }
+  .wk{display:grid; grid-template-columns:repeat(7,1fr); gap:2px; margin-bottom:4px}
+  .wk span{text-align:center; font-size:11px; color:var(--sub); padding:2px 0}
+  .wk span.we{color:#dba7b7}
+  .days-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:2px}
+  .day{
+    position:relative; aspect-ratio:1/1; border-radius:8px; border:1px solid transparent;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+    font-size:12px; cursor:pointer; color:var(--text);
+    background:transparent; transition:.12s; padding:0; line-height:1;
+  }
+  .day .n{line-height:1}
+  .day.has .n{transform:translateY(-3px)}
+  .day .marks{
+    position:absolute; left:0; right:0; bottom:3px; display:flex; justify-content:center;
+    gap:1px; font-size:8px; line-height:1; pointer-events:none;
+  }
+  .day:hover{background:var(--accent-soft); border-color:var(--accent-line)}
+  .day.blank{visibility:hidden; cursor:default}
+  .day.locked{color:#d6c7cc; cursor:not-allowed}
+  .day.locked:hover{background:transparent; border-color:transparent}
+  .day.today{border-color:var(--accent-3); font-weight:700}
+  .day.anniv{box-shadow:inset 0 0 0 2px var(--accent); font-weight:700; color:var(--accent-2)}
+  .day.anniv::after{content:'💞'; position:absolute; top:1px; right:2px; font-size:8px; line-height:1}
+  .day.has{background:var(--accent-soft); color:var(--accent-2); font-weight:700}
+  .day.has.lv2{background:#f9cdd9}
+  .day.has.lv3{background:var(--accent-3); color:#fff}
+  .day.sel{outline:2px solid var(--accent); outline-offset:1px}
+  .day .marks .pic{opacity:.75; font-size:7px}
+  .day .marks .adot{width:5px; height:5px; margin-left:1px; align-self:center}
+
+  aside{background:var(--card); border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0}
+  .side-head{padding:16px 18px 13px; border-bottom:1px solid var(--line)}
+  .side-head .d-main{font-size:20px; font-weight:700; letter-spacing:-.3px}
+  .side-head .d-sub{font-size:12px; color:var(--sub); margin-top:3px}
+  .side-head .d-sub b{color:var(--accent-2)}
+  .side-body{flex:1; overflow-y:auto; padding:14px 16px 24px; min-height:0}
+
+  .entry{
+    border:1px solid var(--line); border-radius:12px; padding:12px 13px; background:#fff; margin-bottom:12px;
+  }
+  .entry .top{display:flex; align-items:flex-start; gap:8px}
+  .entry .title{font-size:14px; font-weight:600; flex:1; word-break:break-word}
+  .entry .mood{font-size:12px; flex:none; background:var(--accent-soft); color:var(--accent-2); padding:1px 9px; border-radius:999px; white-space:nowrap; font-weight:600}
+  .entry .text{font-size:13px; color:#574048; line-height:1.75; margin-top:6px; white-space:pre-wrap; word-break:break-word}
+  .entry .photos{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px}
+  .entry .photos img{width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:8px; cursor:zoom-in; background:var(--line-soft)}
+  .entry .acts{display:flex; gap:4px; margin-top:8px; justify-content:flex-end}
+
+  .add-btn{
+    width:100%; padding:11px; border-radius:11px; border:1px dashed var(--accent-line);
+    background:var(--accent-soft); color:var(--accent-2); font-size:13px; font-weight:600; cursor:pointer; margin-bottom:12px;
+  }
+  .add-btn:hover{background:#fbdde7}
+
+  .moods{display:flex; gap:6px; flex-wrap:wrap}
+  .mchip{
+    position:relative; border:1px solid var(--line); background:#fff; border-radius:999px;
+    font-size:12px; padding:5px 11px; cursor:pointer; color:var(--text); white-space:nowrap; transition:.12s;
+  }
+  .mchip:hover{border-color:var(--accent-line); background:var(--bg-soft)}
+  .mchip.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent-2); font-weight:600}
+  .mchip.add{border-style:dashed; color:var(--accent-2); background:#fffafb}
+  .moods.editing .mchip{padding-right:24px; cursor:default}
+  .moods.editing .mchip:hover{background:#fff; border-color:var(--line)}
+  .mchip .mx{
+    position:absolute; right:5px; top:50%; transform:translateY(-50%); width:15px; height:15px; border-radius:50%;
+    background:#d9465f; color:#fff; font-style:normal; font-size:11px; line-height:15px; text-align:center; cursor:pointer;
+  }
+  .mood-tools{float:right; display:flex; gap:10px}
+  .mood-tools button{border:none; background:none; color:var(--accent-2); font-size:12px; cursor:pointer; padding:0}
+  .mood-tools button:hover{text-decoration:underline}
+  .mood-add{display:flex; gap:6px; margin-top:9px; align-items:center}
+  .mood-add input{padding:6px 8px; border:1px solid var(--line); border-radius:8px; font-size:13px; outline:none; background:#fff}
+  .mood-add input:focus{border-color:var(--accent-3); box-shadow:0 0 0 3px rgba(239,135,166,.18)}
+  .mood-add #mEmoji{width:54px; text-align:center; font-size:17px}
+  .mood-add #mName{flex:1; min-width:0}
+  .mood-quick{margin-top:7px; font-size:12px; color:var(--sub); display:flex; flex-wrap:wrap; gap:2px; align-items:center}
+  .mood-quick span{cursor:pointer; font-size:17px; padding:1px 3px; border-radius:6px}
+  .mood-quick span:hover{background:var(--accent-soft)}
+
+  @media (max-width: 900px){
+    .layout{grid-template-columns:1fr; height:auto}
+    aside{border-left:none; border-top:1px solid var(--line)}
+    .cal-wrap{max-height:none}
+  }
+</style>
+</head>
+<body>
+<div id="nav"></div>
+
+<div class="layout">
+  <div class="cal-wrap scroll">
+    <div class="cal-head">
+      <div class="year-switch">
+        <button id="prevY" title="上一年">‹</button>
+        <span class="y" id="yearLabel">2026</span>
+        <button id="nextY" title="下一年">›</button>
+      </div>
+      <div class="chips">
+        <div class="chip">记录天数 <b id="statDays">0</b></div>
+        <div class="chip">共 <b id="statEntries">0</b> 条</div>
+        <div class="chip">照片 <b id="statPhotos">0</b> 张</div>
+      </div>
+      <div style="margin-left:auto; display:flex; gap:8px">
+        <button class="btn" id="btnToday">回到今天</button>
+        <button class="btn" id="btnExport">导出备份</button>
+        <button class="btn" id="btnImport">导入备份</button>
+        <input type="file" id="importFile" accept="application/json" hidden>
+      </div>
+    </div>
+    <div class="months" id="months"></div>
+  </div>
+
+  <aside>
+    <div class="side-head">
+      <div class="d-main" id="dayTitle">选择一个日子</div>
+      <div class="d-sub" id="daySub">点击左边日历上的任意一天，记录当天的心情、故事和照片</div>
+    </div>
+    <div class="side-body scroll" id="sideBody"></div>
+  </aside>
+</div>
+
+<script src="../assets/common.js?v=20261222-title"></script>
+<script>
+const DEFAULT_MOODS = [
+  {e:'😊', n:'开心'}, {e:'🥰', n:'爱'},   {e:'🥹', n:'感动'}, {e:'😭', n:'流泪'},
+  {e:'😠', n:'生气'}, {e:'💗', n:'心动'}, {e:'✨', n:'惊喜'}, {e:'😋', n:'好吃'},
+  {e:'😴', n:'困困'}, {e:'😢', n:'难过'},
+];
+const MOOD_PICKS = ['😆','🤣','😍','🥺','😤','😡','😳','🤗','😌','🥲','😪','🤒','🎉','🍰','🌧️','🌈','🐾','🌙'];
+const MOOD_KEY = 'puppy-moods';
+function getMoods(){
+  try{
+    const a = JSON.parse(localStorage.getItem(MOOD_KEY));
+    if(Array.isArray(a) && a.length) return a.filter(m => m && m.e && m.n);
+  }catch(e){}
+  return DEFAULT_MOODS.map(m => ({...m}));
+}
+function saveMoods(a){ localStorage.setItem(MOOD_KEY, JSON.stringify(a)); }
+function lookupMoodName(e){
+  const m = getMoods().find(x => x.e === e) || DEFAULT_MOODS.find(x => x.e === e);
+  return m ? m.n : '';
+}
+function newDraft(){
+  const m = getMoods()[0];
+  return {title:'', text:'', mood:m.e, moodName:m.n, photos:[], author: defaultAuthor()};
+}
+const START = '2026-10-01';                // 日历起点：从这天开始可以记录
+const LOVE = '2026-12-18';                 // 纪念日：在一起的第一天（用于计算天数）
+window.LOVE_START = LOVE;
+const START_Y = +START.slice(0,4), START_M = +START.slice(5,7);
+
+const store = createStore('puppy-calendar');
+const state = {
+  records: [],
+  byDate: new Map(),
+  year: Math.max(START_Y, new Date().getFullYear()),
+  selected: null,
+  adding: false,
+  editingId: null,
+  draft: newDraft(),
+  moodEdit: false,
+  moodAdding: false,
+};
+
+/* ---------- 数据 ---------- */
+function normalize(r){
+  if(!r || !r.date) return null;
+  return {
+    id: r.id || uid('d'),
+    date: String(r.date),
+    title: r.title || '',
+    text: r.text || '',
+    mood: r.mood || '💗',
+    moodName: r.moodName || lookupMoodName(r.mood || '💗'),
+    author: AUTHORS[r.author] ? r.author : '',
+    photos: Array.isArray(r.photos) ? r.photos : [],
+    createdAt: r.createdAt || Date.now()
+  };
+}
+function reindex(){
+  state.byDate = new Map();
+  for(const r of state.records){
+    if(!state.byDate.has(r.date)) state.byDate.set(r.date, []);
+    state.byDate.get(r.date).push(r);
+  }
+  for(const arr of state.byDate.values()) arr.sort((a,b)=> a.createdAt - b.createdAt);
+}
+function updateStats(){
+  document.getElementById('statDays').textContent = state.byDate.size;
+  document.getElementById('statEntries').textContent = state.records.length;
+  document.getElementById('statPhotos').textContent = state.records.reduce((s,r)=>s+(r.photos||[]).length, 0);
+}
+
+/* ---------- 日历渲染 ---------- */
+const WK = ['一','二','三','四','五','六','日'];
+function ymd(y,m,d){ return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function isLocked(y,m){ return y < START_Y || (y === START_Y && m < START_M); }
+
+function renderCalendar(){
+  document.getElementById('yearLabel').textContent = state.year;
+  document.getElementById('prevY').disabled = state.year <= START_Y;
+
+  const today = todayStr();
+  let html = '';
+  let shown = 0;
+  for(let m = 1; m <= 12; m++){
+    const locked = isLocked(state.year, m);
+    if(locked) continue;                       // 日历起点之前的月份不展示
+    shown++;
+    const first = new Date(state.year, m-1, 1);
+    const offset = (first.getDay() + 6) % 7;            // 周一为一周起始
+    const total = new Date(state.year, m, 0).getDate();
+
+    let cells = '';
+    for(let i = 0; i < offset; i++) cells += `<button class="day blank" disabled></button>`;
+    let monthCount = 0;
+    for(let d = 1; d <= total; d++){
+      const key = ymd(state.year, m, d);
+      const list = state.byDate.get(key) || [];
+      monthCount += list.length;
+      const cls = ['day'];
+      const before = key < START;              // 日历起点之前的日子
+      if(before) cls.push('locked');
+      if(list.length){
+        cls.push('has');
+        if(list.length >= 4) cls.push('lv3');
+        else if(list.length >= 2) cls.push('lv2');
+      }
+      if(key === today) cls.push('today');
+      if(key === LOVE) cls.push('anniv');
+      if(key === state.selected) cls.push('sel');
+      const hasPhoto = list.some(r => (r.photos||[]).length);
+      const auths = [...new Set(list.map(r => r.author).filter(a => AUTHORS[a]))];
+      const marks = (list.length ? escapeHtml(list[0].mood || '💗') : '')
+        + (hasPhoto ? `<span class="pic">📷</span>` : '')
+        + auths.map(a => `<i class="adot ${a}"></i>`).join('');
+      cells += `<button class="${cls.join(' ')}" data-date="${key}" ${before?'disabled':''}>`
+        + `<span class="n">${d}</span>`
+        + (marks ? `<span class="marks">${marks}</span>` : '')
+        + `</button>`;
+    }
+
+    html += `<div class="month">
+      <h3><span class="mi">${m}</span> 月${monthCount?`<span class="cnt">${monthCount} 条</span>`:''}</h3>
+      <div class="wk">${WK.map((w,i)=>`<span class="${i>=5?'we':''}">${w}</span>`).join('')}</div>
+      <div class="days-grid">${cells}</div>
+    </div>`;
+  }
+  if(!shown) html = `<div class="empty"><span class="big">🐾</span>这一年还在日历开始之前<br>恋爱日历从 2026 年 10 月开始</div>`;
+  document.getElementById('months').innerHTML = html;
+}
+
+/* ---------- 侧栏 ---------- */
+function fmtDate(key){
+  const [y,m,d] = key.split('-').map(Number);
+  const wd = ['日','一','二','三','四','五','六'][new Date(y,m-1,d).getDay()];
+  return `${y} 年 ${m} 月 ${d} 日 · 周${wd}`;
+}
+function dayNo(key){
+  const s = new Date(LOVE + 'T00:00:00'), t = new Date(key + 'T00:00:00');
+  return Math.round((t - s) / 86400000) + 1;
+}
+
+function renderSide(){
+  const head = document.getElementById('dayTitle'), sub = document.getElementById('daySub');
+  const body = document.getElementById('sideBody');
+  if(!state.selected){
+    head.textContent = '选择一个日子';
+    sub.innerHTML = '点击左边日历上的任意一天，记录当天的心情、故事和照片';
+    body.innerHTML = `<div class="empty"><span class="big">🐾</span>还没有选中日期<br>日历上带 💗 的日子是已经写过的</div>`;
+    return;
+  }
+  const key = state.selected;
+  const n = dayNo(key);
+  head.textContent = fmtDate(key);
+  sub.innerHTML = key === LOVE ? `💞 我们在一起的第一天`
+    : n > 0 ? `在一起的第 <b>${n}</b> 天` : `距离在一起还有 <b>${1 - n}</b> 天`;
+
+  const list = state.byDate.get(key) || [];
+  let html = '';
+  if(state.adding){
+    html += renderForm(null);
+  } else {
+    html += `<button class="add-btn" id="addBtn">＋ 记录这一天</button>`;
+  }
+  if(!list.length && !state.adding){
+    html += `<div class="empty">这天还没有记录。</div>`;
+  }
+  for(const r of list){
+    html += (r.id === state.editingId) ? renderForm(r) : renderEntry(r);
+  }
+  body.innerHTML = html;
+  bindSide();
+}
+
+function renderEntry(r){
+  const photos = (r.photos||[]).map(src => `<img src="${src}" alt="照片">`).join('');
+  return `<div class="entry${authorClass(r.author)}" data-id="${r.id}">
+    <div class="top">
+      <div class="title">${escapeHtml(r.title || '这一天')}</div>
+      ${authorBadge(r.author)}
+      <div class="mood">${escapeHtml(r.mood || '💗')} ${escapeHtml(r.moodName || lookupMoodName(r.mood) || '')}</div>
+    </div>
+    ${r.text ? `<div class="text">${escapeHtml(r.text)}</div>` : ''}
+    ${photos ? `<div class="photos">${photos}</div>` : ''}
+    <div class="acts">
+      <button class="btn sm edit" data-id="${r.id}">编辑</button>
+      <button class="btn sm danger del" data-id="${r.id}">删除</button>
+    </div>
+  </div>`;
+}
+
+function renderForm(editing){
+  const src = editing || state.draft;
+  const photos = src.photos || [];
+  return `<div class="form-box" id="form">
+    <div class="field">
+      <label>添加人</label>
+      ${authorPickerHTML(src.author)}
+    </div>
+    <div class="field">
+      <label>心情
+        <span class="mood-tools">
+          ${state.moodEdit ? '<button type="button" id="moodReset">恢复默认</button>' : ''}
+          <button type="button" id="moodManage">${state.moodEdit ? '完成' : '管理'}</button>
+        </span>
+      </label>
+      <div class="moods ${state.moodEdit ? 'editing' : ''}" id="moods">
+        ${getMoods().map((m, i) => `<button type="button" class="mchip ${(!state.moodEdit && src.mood === m.e && (!src.moodName || src.moodName === m.n)) ? 'on' : ''}" data-i="${i}">${escapeHtml(m.e)} ${escapeHtml(m.n)}${state.moodEdit ? `<i class="mx" data-del="${i}">×</i>` : ''}</button>`).join('')}
+        ${state.moodEdit ? '' : '<button type="button" class="mchip add" id="moodAddBtn">＋ 自定义</button>'}
+      </div>
+      ${state.moodAdding ? `
+      <div class="mood-add">
+        <input id="mEmoji" maxlength="4" placeholder="😆">
+        <input id="mName" maxlength="6" placeholder="心情名，如：好笑">
+        <button type="button" class="btn sm primary" id="mOk">添加</button>
+        <button type="button" class="btn sm" id="mCancel">取消</button>
+      </div>
+      <div class="mood-quick">选一个表情：${MOOD_PICKS.map(e => `<span data-e="${e}">${e}</span>`).join('')}</div>` : ''}
+    </div>
+    <div class="field">
+      <label>标题</label>
+      <input type="text" id="fTitle" maxlength="60" placeholder="例如：第一次一起看海" value="${escapeHtml(src.title||'')}">
+    </div>
+    <div class="field">
+      <label>这一天发生了什么</label>
+      <textarea id="fText" placeholder="写下今天的故事…">${escapeHtml(src.text||'')}</textarea>
+    </div>
+    <div class="field">
+      <label>照片</label>
+      <div class="dropzone" id="dz">点击选择照片，或拖图片到这里<br>支持多选，自动压缩后存在本地</div>
+      <input type="file" id="fFiles" accept="image/*" multiple hidden>
+      <div class="thumbs" id="thumbs">
+        ${photos.map((s,i)=>`<div class="thumb"><img src="${s}" alt=""><button data-i="${i}" class="rmPhoto">×</button></div>`).join('')}
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn sm" id="cancelBtn">取消</button>
+      <button class="btn sm primary" id="saveBtn">保存</button>
+    </div>
+  </div>`;
+}
+
+function captureForm(target){
+  const t = document.getElementById('fTitle');
+  if(!t) return;
+  target.title = t.value;
+  target.text = document.getElementById('fText').value;
+}
+
+function bindSide(){
+  const addBtn = document.getElementById('addBtn');
+  if(addBtn) addBtn.onclick = () => {
+    state.adding = true; state.editingId = null;
+    state.draft = newDraft();
+    renderSide();
+  };
+
+  document.querySelectorAll('.entry .edit').forEach(b => b.onclick = () => {
+    const rec = state.records.find(r => r.id === b.dataset.id);
+    if(!rec) return;
+    state.editDraft = {...rec, photos:[...(rec.photos||[])]};
+    state.editingId = rec.id; state.adding = false;
+    renderSide();
+  });
+  document.querySelectorAll('.entry .del').forEach(b => b.onclick = async () => {
+    if(!confirm('确定删除这条记录吗？')) return;
+    await store.remove(b.dataset.id);
+    state.records = state.records.filter(r => r.id !== b.dataset.id);
+    reindex(); updateStats(); renderCalendar(); renderSide();
+    toast('已删除');
+  });
+  document.querySelectorAll('.entry .photos img').forEach(img => img.onclick = () => openLightbox(img.src));
+
+  if(document.getElementById('form')) bindForm();
+}
+
+function bindForm(){
+  const editing = state.editingId ? state.editDraft : null;
+  const target = editing || state.draft;
+
+  document.querySelectorAll('#form .ap').forEach(b => b.onclick = () => {
+    captureForm(target);
+    target.author = b.dataset.author;
+    renderSide();
+  });
+
+  document.querySelectorAll('#moods .mchip:not(.add)').forEach(b => b.onclick = e => {
+    captureForm(target);
+    const list = getMoods();
+    const i = +b.dataset.i;
+    if(state.moodEdit){
+      if(!e.target.closest('.mx')) return;
+      if(list.length <= 1){ toast('至少保留一个心情'); return; }
+      const removed = list.splice(i, 1)[0];
+      saveMoods(list);
+      toast(`已删除「${removed.n}」`);
+    } else {
+      target.mood = list[i].e; target.moodName = list[i].n;
+    }
+    renderSide();
+  });
+  const mm = document.getElementById('moodManage');
+  if(mm) mm.onclick = () => { captureForm(target); state.moodEdit = !state.moodEdit; state.moodAdding = false; renderSide(); };
+  const mr = document.getElementById('moodReset');
+  if(mr) mr.onclick = () => {
+    if(!confirm('恢复成默认的心情列表吗？自定义的心情会被清除（已写的记录不受影响）。')) return;
+    captureForm(target); localStorage.removeItem(MOOD_KEY); renderSide(); toast('已恢复默认心情');
+  };
+  const ma = document.getElementById('moodAddBtn');
+  if(ma) ma.onclick = () => { captureForm(target); state.moodAdding = true; renderSide(); setTimeout(()=>document.getElementById('mEmoji')?.focus(), 0); };
+  document.querySelectorAll('.mood-quick span').forEach(sp => sp.onclick = () => {
+    document.getElementById('mEmoji').value = sp.dataset.e;
+    document.getElementById('mName').focus();
+  });
+  const mc = document.getElementById('mCancel');
+  if(mc) mc.onclick = () => { captureForm(target); state.moodAdding = false; renderSide(); };
+  const mo = document.getElementById('mOk');
+  if(mo){
+    const addMood = () => {
+      const e = document.getElementById('mEmoji').value.trim();
+      const n = document.getElementById('mName').value.trim();
+      if(!e){ toast('先选一个表情'); return; }
+      if(!n){ toast('给这个心情起个名字'); return; }
+      const list = getMoods();
+      if(list.some(m => m.n === n)){ toast(`已经有「${n}」了`); return; }
+      list.push({e, n}); saveMoods(list);
+      captureForm(target);
+      target.mood = e; target.moodName = n;
+      state.moodAdding = false;
+      renderSide();
+      toast(`已添加心情「${n}」`);
+    };
+    mo.onclick = addMood;
+    document.getElementById('mName').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); addMood(); } };
+  }
+
+  const dz = document.getElementById('dz'), files = document.getElementById('fFiles');
+  dz.onclick = () => files.click();
+  files.onchange = async () => {
+    captureForm(target);
+    const imgs = await readImageFiles(files.files);
+    target.photos = (target.photos||[]).concat(imgs);
+    renderSide();
+  };
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('drag'); };
+  dz.ondragleave = () => dz.classList.remove('drag');
+  dz.ondrop = async e => {
+    e.preventDefault(); dz.classList.remove('drag');
+    captureForm(target);
+    const imgs = await readImageFiles(e.dataTransfer.files);
+    target.photos = (target.photos||[]).concat(imgs);
+    renderSide();
+  };
+  document.querySelectorAll('.rmPhoto').forEach(b => b.onclick = () => {
+    captureForm(target);
+    target.photos.splice(+b.dataset.i, 1);
+    renderSide();
+  });
+
+  document.getElementById('cancelBtn').onclick = () => {
+    state.adding = false; state.editingId = null; state.editDraft = null;
+    state.draft = newDraft();
+    renderSide();
+  };
+
+  document.getElementById('saveBtn').onclick = async () => {
+    const title = document.getElementById('fTitle').value.trim();
+    const text = document.getElementById('fText').value.trim();
+    const photos = target.photos || [];
+    if(!title && !text && !photos.length){ toast('写点什么，或者加一张照片吧'); return; }
+
+    const rec = editing
+      ? {...editing, title, text, photos:[...photos], author: target.author || defaultAuthor()}
+      : normalize({date: state.selected, title, text, mood: target.mood, photos:[...photos], author: target.author || defaultAuthor()});
+    rememberAuthor(rec.author);
+    await store.put(rec);
+    if(editing) state.records = state.records.map(r => r.id === rec.id ? rec : r);
+    else state.records.push(rec);
+
+    state.adding = false; state.editingId = null; state.editDraft = null;
+    state.draft = newDraft();
+    reindex(); updateStats(); renderCalendar(); renderSide();
+    toast('已保存 ✓');
+  };
+}
+
+/* ---------- 事件 ---------- */
+document.getElementById('months').addEventListener('click', e => {
+  const btn = e.target.closest('button.day');
+  if(!btn || btn.disabled) return;
+  state.selected = btn.dataset.date;
+  state.adding = false; state.editingId = null; state.editDraft = null;
+  state.moodEdit = false; state.moodAdding = false;
+  renderCalendar(); renderSide();
+});
+document.getElementById('prevY').onclick = () => { if(state.year > START_Y){ state.year--; renderCalendar(); } };
+document.getElementById('nextY').onclick = () => { state.year++; renderCalendar(); };
+document.getElementById('btnToday').onclick = () => {
+  const t = todayStr();
+  state.year = +t.slice(0,4);
+  state.selected = isLocked(+t.slice(0,4), +t.slice(5,7)) ? null : t;
+  state.adding = false; state.editingId = null;
+  renderCalendar(); renderSide();
+  if(state.selected) toast('已回到今天');
+};
+document.getElementById('btnExport').onclick = () => exportBackup(state.records, `恋爱日历备份_${todayStr()}.json`);
+document.getElementById('btnImport').onclick = () => document.getElementById('importFile').click();
+document.getElementById('importFile').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const added = await importBackup(f, store, state.records, normalize);
+    state.records = state.records.concat(added);
+    reindex(); updateStats(); renderCalendar(); renderSide();
+    toast(`已导入 ${added.length} 条记录`);
+  }catch(err){ toast('导入失败：文件格式不正确'); }
+  e.target.value = '';
+};
+
+/* ---------- 启动 ---------- */
+(async function init(){
+  document.getElementById('nav').innerHTML = renderNav('calendar', '../');
+  await store.init();
+  state.records = await store.all();
+  if(!state.records.length){
+    const seeded = await loadSeedRecords('puppy-calendar-seeded', store, normalize);
+    state.records = state.records.concat(seeded);
+  }
+  reindex(); updateStats();
+  renderCalendar(); renderSide();
+})();
+</script>
+</body>
+</html>
