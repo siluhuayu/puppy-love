@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>中国地图 · 🦌❤️🐶</title>
-<link rel="stylesheet" href="../../assets/common.css?v=20261222-sync2">
+<link rel="stylesheet" href="../../assets/common.css?v=20261224-v3">
 <style>
   :root{
     --bg:#fdf7f5; --card:#ffffff; --text:#3d2b31; --sub:#8c7a80; --line:#f0e4e8;
@@ -199,6 +199,20 @@
   .entry .top{display:flex; align-items:flex-start; gap:8px}
   .entry .title{font-size:14px; font-weight:600; flex:1; word-break:break-word}
   .entry .date{font-size:11px; color:var(--sub); white-space:nowrap; margin-top:2px}
+  .entry .trip{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; font-size:12px; color:var(--sub)}
+  .entry .trip .range{background:var(--line-soft); padding:2px 9px; border-radius:999px; color:#6b545c}
+  .stars{color:#f0b429; letter-spacing:1px; font-size:13px; white-space:nowrap}
+  .stars .off{color:#e6dde0}
+  .rate-pick{display:flex; align-items:center; gap:2px}
+  .rate-pick .star{border:none; background:none; padding:0 2px; font-size:24px; line-height:1; cursor:pointer; color:#e6dde0; transition:transform .1s}
+  .rate-pick .star.on{color:#f0b429}
+  .rate-pick .star:hover{transform:scale(1.15)}
+  .rate-pick .rate-txt{margin-left:8px; font-size:12px; color:var(--sub)}
+  .rate-pick .rate-clear{margin-left:auto; border:none; background:none; font-size:12px; color:var(--sub); cursor:pointer}
+  .date-range{display:flex; align-items:center; gap:6px}
+  .date-range input{flex:1; min-width:0}
+  .date-range span{font-size:12px; color:var(--sub)}
+  .date-hint{font-size:11px; color:var(--sub); margin-top:4px}
   .entry .text{font-size:13px; color:#574048; line-height:1.7; margin-top:6px; white-space:pre-wrap; word-break:break-word}
   .entry .photos{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px}
   .entry .photos img{
@@ -328,7 +342,7 @@
 <div class="lightbox" id="lightbox"><img id="lightboxImg" alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script src="../../assets/common.js?v=20261222-sync2"></script>
+<script src="../../assets/common.js?v=20261224-v3"></script>
 <script src="assets/d3.min.js"></script>
 <script src="assets/china-data.js"></script>
 <script>
@@ -357,7 +371,7 @@ const state = {
   editDraft: null,       // 编辑中的副本（取消不影响原记录）
   adding: false,         // 是否展开添加表单
   draftPhotos: [],       // 表单里待提交的照片 dataURL
-  formDraft: {title:'', date:'', text:'', author: defaultAuthor()}, // 新增表单的输入草稿（防止重渲染丢失）
+  formDraft: {title:'', date:'', endDate:'', rating:0, text:'', author: defaultAuthor()}, // 新增表单的输入草稿（防止重渲染丢失）
 };
 const pathsByKey = new Map();     // countryKey -> SVG path element
 const featuresByKey = new Map();  // countryKey -> GeoJSON feature
@@ -591,7 +605,8 @@ function showMarkerTip(evt, key){
       const firstPhoto = (r.photos||[])[0];
       const excerpt = (r.text||'').replace(/\s+/g,' ').slice(0, 60);
       return `<div class="mt-rec">
-        <div class="mt-title">${authorBadge(r.author)}${escapeHtml(r.title || '未命名记录')}<i>${r.date ? escapeHtml(r.date) : ''}</i></div>
+        <div class="mt-title">${authorBadge(r.author)}${escapeHtml(r.title || '未命名记录')}<i>${escapeHtml(tripRange(r))}</i></div>
+        ${r.rating ? `<div style="margin-top:2px">${starsHTML(r.rating)}</div>` : ''}
         ${(firstPhoto || excerpt) ? `<div class="mt-body">
           ${firstPhoto ? `<img src="${firstPhoto}" alt="">` : ''}
           ${excerpt ? `<div class="mt-text">${escapeHtml(excerpt)}</div>` : ''}
@@ -627,6 +642,25 @@ function flyTo(key){
   const cx = (x0+x1)/2, cy = (y0+y1)/2;
   const t = d3.zoomIdentity.translate(W/2 - k*cx, H/2 - k*cy).scale(k);
   svg.transition().duration(650).call(zoomBehavior.transform, t);
+}
+
+/* ---------- 旅行日期区间 & 心情打分 ---------- */
+const RATE_TXT = ['', '不太开心', '一般般', '还不错', '很开心', '超级开心'];
+function tripDays(a, b){
+  if(!a || !b) return 0;
+  return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000) + 1;
+}
+function tripRange(r){
+  const a = r.date || '', b = r.endDate || '';
+  if(!a) return '';
+  if(!b || b === a) return a;
+  const endShow = b.slice(0,4) === a.slice(0,4) ? b.slice(5) : b;
+  return a + ' → ' + endShow + ' · ' + tripDays(a, b) + ' 天';
+}
+function starsHTML(n){
+  n = +n || 0;
+  if(!n) return '';
+  return '<span class="stars" title="心情 ' + n + ' 星：' + RATE_TXT[n] + '">' + '★'.repeat(n) + '<span class="off">' + '★'.repeat(5 - n) + '</span></span>';
 }
 
 /* ---------- 4. 数据渲染 ---------- */
@@ -709,7 +743,7 @@ function renderTimeline(){
   panelBody.innerHTML = `<div class="timeline">` + list.map(r => {
     const meta = metaByKey.get(r.countryKey) || {zh:'未知地区'};
     return `<div class="tl-item" data-key="${r.countryKey}">
-      <div class="when">${authorBadge(r.author)} ${r.date ? escapeHtml(r.date) : '未填写日期'}</div>
+      <div class="when">${authorBadge(r.author)} ${r.date ? escapeHtml(tripRange(r)) : '未填写日期'} ${starsHTML(r.rating)}</div>
       <div class="where">${escapeHtml(meta.zh)}${meta.province && meta.province !== meta.zh ? `<span style="font-weight:400;color:#b5a1a8;font-size:12px"> · ${escapeHtml(meta.province)}</span>` : ''}</div>
       <div class="what">${escapeHtml(r.title || (r.text||'').slice(0,40) || '（无文字）')}</div>
     </div>`;
@@ -762,8 +796,8 @@ function renderEntryHTML(r){
     <div class="top">
       <div class="title">${escapeHtml(r.title || '未命名记录')}</div>
       ${authorBadge(r.author)}
-      <div class="date">${r.date ? escapeHtml(r.date) : ''}</div>
     </div>
+    ${(r.date || r.rating) ? `<div class="trip">${r.date ? `<span class="range">📅 ${escapeHtml(tripRange(r))}</span>` : ''}${starsHTML(r.rating)}</div>` : ''}
     ${r.text ? `<div class="text">${escapeHtml(r.text)}</div>` : ''}
     ${photos ? `<div class="photos">${photos}</div>` : ''}
     <div class="entry-actions">
@@ -774,10 +808,10 @@ function renderEntryHTML(r){
 }
 
 function captureFormValues(editing){
-  const t = document.getElementById('fTitle'), d = document.getElementById('fDate'), x = document.getElementById('fText');
+  const t = document.getElementById('fTitle'), d = document.getElementById('fDate'), e = document.getElementById('fEndDate'), x = document.getElementById('fText');
   if(!t) return;
-  const vals = {title:t.value, date:d.value, text:x.value};
-  if(editing){ editing.title = vals.title; editing.date = vals.date; editing.text = vals.text; }
+  const vals = {title:t.value, date:d.value, endDate:e.value, text:x.value};
+  if(editing){ editing.title = vals.title; editing.date = vals.date; editing.endDate = vals.endDate; editing.text = vals.text; }
   else { state.formDraft = Object.assign({}, state.formDraft, vals); }
 }
 
@@ -785,7 +819,9 @@ function renderFormHTML(editing){
   const isEdit = !!editing;
   const src = isEdit ? editing : state.formDraft;
   const title = src.title || '';
-  const date = src.date || (isEdit ? '' : new Date().toISOString().slice(0,10));
+  const date = src.date || (isEdit ? '' : todayStr());
+  const endDate = src.endDate || '';
+  const rating = +src.rating || 0;
   const text = src.text || '';
   const photos = isEdit ? (editing.photos||[]) : state.draftPhotos;
 
@@ -799,8 +835,21 @@ function renderFormHTML(editing){
       <input type="text" id="fTitle" placeholder="例如：京都的秋天" value="${escapeAttr(title)}" maxlength="80">
     </div>
     <div class="field">
-      <label>日期</label>
-      <input type="date" id="fDate" value="${escapeAttr(date)}">
+      <label>旅行日期</label>
+      <div class="date-range">
+        <input type="date" id="fDate" value="${escapeAttr(date)}" title="开始日期">
+        <span>至</span>
+        <input type="date" id="fEndDate" value="${escapeAttr(endDate)}" min="${escapeAttr(date)}" title="结束日期（一天的话可以不填）">
+      </div>
+      <div class="date-hint" id="dateHint">${date && endDate && endDate !== date ? '共 ' + tripDays(date, endDate) + ' 天' : '只去了一天的话，结束日期可以不填'}</div>
+    </div>
+    <div class="field">
+      <label>心情打分</label>
+      <div class="rate-pick" id="ratePick">
+        ${[1,2,3,4,5].map(i => `<button type="button" class="star ${i <= rating ? 'on' : ''}" data-v="${i}" title="${i} 星：${RATE_TXT[i]}">★</button>`).join('')}
+        <span class="rate-txt">${rating ? rating + ' 星 · ' + RATE_TXT[rating] : '点星星打分'}</span>
+        ${rating ? '<button type="button" class="rate-clear" id="rateClear">清除</button>' : ''}
+      </div>
     </div>
     <div class="field">
       <label>文字记录</label>
@@ -836,7 +885,7 @@ function bindDetailEvents(key){
   const addBtn = document.getElementById('addRecordBtn');
   if(addBtn) addBtn.onclick = () => {
     state.adding = true; state.editingId = null; state.draftPhotos = [];
-    state.formDraft = {title:'', date:new Date().toISOString().slice(0,10), text:'', author: defaultAuthor()};
+    state.formDraft = {title:'', date:todayStr(), endDate:'', rating:0, text:'', author: defaultAuthor()};
     renderCountryDetail(key);
   };
 
@@ -881,6 +930,24 @@ function bindFormEvents(key){
     handleFiles(e.dataTransfer.files, editing, key);
   };
 
+  document.querySelectorAll('#ratePick .star').forEach(b => b.onclick = () => {
+    captureFormValues(editing);
+    const v = +b.dataset.v;
+    const tgt = editing || state.formDraft;
+    tgt.rating = (+tgt.rating === v) ? 0 : v;
+    renderCountryDetail(key);
+  });
+  const rc = document.getElementById('rateClear');
+  if(rc) rc.onclick = () => { captureFormValues(editing); (editing || state.formDraft).rating = 0; renderCountryDetail(key); };
+  const fd = document.getElementById('fDate'), fe = document.getElementById('fEndDate'), hint = document.getElementById('dateHint');
+  const syncHint = () => {
+    fe.min = fd.value || '';
+    if(fd.value && fe.value && fe.value < fd.value){ hint.textContent = '结束日期不能早于开始日期'; hint.style.color = '#d9465f'; return; }
+    hint.style.color = '';
+    hint.textContent = (fd.value && fe.value && fe.value !== fd.value) ? '共 ' + tripDays(fd.value, fe.value) + ' 天' : '只去了一天的话，结束日期可以不填';
+  };
+  fd.addEventListener('change', syncHint); fe.addEventListener('change', syncHint);
+
   document.querySelectorAll('#recordForm .ap').forEach(b => b.onclick = () => {
     captureFormValues(editing);
     if(editing) editing.author = b.dataset.author;
@@ -898,14 +965,19 @@ function bindFormEvents(key){
 
   document.getElementById('cancelFormBtn').onclick = () => {
     state.adding = false; state.editingId = null; state.editDraft = null; state.draftPhotos = [];
-    state.formDraft = {title:'', date:'', text:'', author: defaultAuthor()};
+    state.formDraft = {title:'', date:'', endDate:'', rating:0, text:'', author: defaultAuthor()};
     renderCountryDetail(key);
   };
 
   document.getElementById('saveRecordBtn').onclick = async () => {
     const title = document.getElementById('fTitle').value.trim();
     const date = document.getElementById('fDate').value;
+    let endDate = document.getElementById('fEndDate').value;
     const text = document.getElementById('fText').value.trim();
+    if(date && endDate && endDate < date){ toast('结束日期不能早于开始日期'); return; }
+    if(!date && endDate){ toast('请先选开始日期'); return; }
+    if(endDate === date) endDate = '';
+    const rating = +((editing || state.formDraft || {}).rating) || 0;
     const photos = editing ? editing.photos : state.draftPhotos;
 
     if(!title && !text && photos.length === 0){
@@ -914,9 +986,9 @@ function bindFormEvents(key){
     }
     const author = (editing ? editing.author : (state.formDraft && state.formDraft.author)) || defaultAuthor();
     rememberAuthor(author);
-    const rec = editing ? {...editing, title, date, text, photos:[...photos], author} : {
+    const rec = editing ? {...editing, title, date, endDate, rating, text, photos:[...photos], author} : {
       id: 'r_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7),
-      countryKey: key, title, date, text, photos: [...photos], author,
+      countryKey: key, title, date, endDate, rating, text, photos: [...photos], author,
       createdAt: Date.now()
     };
     await Store.put(rec);
@@ -926,6 +998,7 @@ function bindFormEvents(key){
       state.records.push(rec);
     }
     state.adding = false; state.editingId = null; state.editDraft = null; state.draftPhotos = [];
+    state.formDraft = {title:'', date:'', endDate:'', rating:0, text:'', author: defaultAuthor()};
     recomputeIndex(); refreshMapVisuals(); updateStats(); renderPanel();
     toast('已保存 ✓');
   };
@@ -1055,7 +1128,7 @@ document.getElementById('importFile').onchange = async e => {
       const rec = {
         id: r.id || ('r_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),
         countryKey: String(r.countryKey),
-        title: r.title||'', date: r.date||'', text: r.text||'',
+        title: r.title||'', date: r.date||'', endDate: r.endDate||'', rating: Math.max(0, Math.min(5, +r.rating||0)), text: r.text||'',
         photos: Array.isArray(r.photos) ? r.photos : [],
         author: AUTHORS[r.author] ? r.author : '',
         createdAt: r.createdAt || Date.now()
@@ -1112,7 +1185,7 @@ async function loadSeedRecords(){
       const rec = {
         id: r.id || ('r_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),
         countryKey: String(r.countryKey),
-        title: r.title||'', date: r.date||'', text: r.text||'',
+        title: r.title||'', date: r.date||'', endDate: r.endDate||'', rating: Math.max(0, Math.min(5, +r.rating||0)), text: r.text||'',
         photos: Array.isArray(r.photos) ? r.photos : [],
         author: AUTHORS[r.author] ? r.author : '',
         createdAt: r.createdAt || Date.now()

@@ -215,3 +215,4 @@ a{color:inherit}
 .sh-link p{margin:0 0 6px; line-height:1.7}
 .sh-link textarea{width:100%; height:72px; font-size:11.5px; border:1px solid var(--line); border-radius:8px; padding:7px; resize:none; color:var(--text)}
 @media (max-width:560px){ .sh-grid{grid-template-columns:1fr} }
+.tok-mask{-webkit-text-security:disc; text-security:disc; font-family:text-security-disc, inherit}

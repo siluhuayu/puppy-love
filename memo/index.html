@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>备忘录 · 🦌❤️🐶</title>
-<link rel="stylesheet" href="../assets/common.css?v=20261222-sync2">
+<link rel="stylesheet" href="../assets/common.css?v=20261224-v3">
 <style>
   .page{max-width:1180px; margin:0 auto; padding:24px 24px 56px}
   .bar{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:18px}
@@ -80,6 +80,36 @@
   .edit-box input[type=date]{padding:4px 8px; border:1px solid var(--line); border-radius:8px; font-size:12px; outline:none}
   .edit-box .row .sp{flex:1}
 
+  /* 日常记录 / TODO 切换 */
+  .mode-tabs{display:flex; gap:6px; background:#fff; border:1px solid var(--line); padding:4px; border-radius:14px; box-shadow:0 2px 8px rgba(224,90,126,.06)}
+  .mode-tabs button{border:none; background:transparent; padding:8px 18px; border-radius:10px; font-size:14px; color:var(--sub); cursor:pointer; font-weight:500; display:flex; align-items:center; gap:6px}
+  .mode-tabs button:hover{color:var(--text)}
+  .mode-tabs button.on{background:var(--accent-soft); color:var(--accent-2); font-weight:700}
+  .mode-tabs .n{font-size:11px; background:var(--line-soft); color:var(--sub); padding:0 7px; border-radius:999px; font-weight:600; line-height:18px}
+  .mode-tabs button.on .n{background:#fff; color:var(--accent-2)}
+  .mode-desc{font-size:12px; color:var(--sub); margin:-6px 0 16px}
+
+  /* 日常记录卡片 */
+  .day-sep{font-size:12px; color:var(--sub); font-weight:600; margin:8px 2px 2px; display:flex; align-items:center; gap:8px}
+  .day-sep::after{content:""; flex:1; height:1px; background:var(--line)}
+  .day-sep:first-child{margin-top:0}
+  .note{position:relative; padding:12px 14px 10px 16px; border-radius:12px; border:1px solid var(--line); background:#fff; transition:.15s}
+  .note::before{content:""; position:absolute; left:0; top:10px; bottom:10px; width:3px; border-radius:3px}
+  .col.deer .note::before{background:var(--deer)} .col.dog .note::before{background:var(--dog)}
+  .note:hover{box-shadow:0 6px 16px rgba(107,60,76,.08)}
+  .col.deer .note.pinned{background:var(--deer-soft); border-color:var(--deer-line)}
+  .col.dog  .note.pinned{background:var(--dog-soft);  border-color:var(--dog-line)}
+  .note .ntitle{font-size:14px; font-weight:700; margin-bottom:3px; word-break:break-word}
+  .note .txt{font-size:13.5px; line-height:1.75}
+  .note .nfoot{display:flex; align-items:center; gap:8px; margin-top:6px; font-size:11px; color:var(--sub)}
+  .note .nfoot .acts{margin-left:auto}
+  .note:hover .acts{opacity:1}
+  .note.edit-box{padding:12px}
+  .note.edit-box input{width:100%; padding:7px 10px; border:1px solid var(--accent-line); border-radius:9px; font-size:13px; outline:none; margin-bottom:6px}
+  .quick .qtitle{width:100%; padding:7px 11px; border-radius:10px; border:1px solid var(--line); font-size:13px; outline:none; margin-bottom:6px; background:#fffdfd; color:var(--text)}
+  .col.deer .quick .qtitle:focus{border-color:var(--deer)} .col.dog .quick .qtitle:focus{border-color:var(--dog)}
+  .seg[hidden]{display:none}
+
   @media (max-width: 860px){ .cols{grid-template-columns:1fr} }
   @media (hover:none){ .acts{opacity:1} }
 </style>
@@ -90,6 +120,10 @@
 <div class="page">
   <div class="bar">
     <h1><span>📝</span>备忘录</h1>
+    <div class="mode-tabs" id="modeTabs">
+      <button data-m="note">📒 日常记录 <span class="n" id="nNote">0</span></button>
+      <button data-m="todo">✅ TODO <span class="n" id="nTodo">0</span></button>
+    </div>
     <div class="chips" id="stats"></div>
     <div class="right">
       <div class="seg" id="filter">
@@ -102,28 +136,44 @@
       <input type="file" id="importFile" accept="application/json" hidden>
     </div>
   </div>
+  <div class="mode-desc" id="modeDesc"></div>
   <div class="cols" id="cols"></div>
 </div>
 
-<script src="../assets/common.js?v=20261222-sync2"></script>
+<script src="../assets/common.js?v=20261224-v3"></script>
 <script>
 const store = createSyncedStore('memo', createStore('puppy-memo', 'memos'));
 const OWNERS = ['deer', 'dog'];
-const state = { memos: [], filter: 'all', editing: null };
+const MODE_KEY = 'puppy-memo-mode';
+const state = {
+  memos: [],
+  mode: localStorage.getItem(MODE_KEY) === 'todo' ? 'todo' : 'note',
+  filter: 'all',
+  editing: null,
+  drafts: {note:{}, todo:{}},      // 切换标签时保留输入框里没提交的内容
+};
+const MODE_INFO = {
+  note: {desc: '随手记下每天的小事、心情和想说的话，按日期排好。', empty: '还没有日常记录<br>写下今天的一件小事吧'},
+  todo: {desc: '要做的事都放这里：可以设提醒日期、勾选完成、置顶重要的事。', empty: '的待办还是空的<br>在上面写下第一件事吧'},
+};
 
 function normalize(r){
   if(!r || !String(r.text || '').trim()) return null;
   return {
     id: r.id || uid('m'),
+    kind: r.kind === 'note' ? 'note' : 'todo',           // 旧数据都算 TODO
     owner: AUTHORS[r.owner] ? r.owner : 'deer',
+    title: r.title || '',
     text: String(r.text),
     due: r.due || '',
     done: !!r.done,
     pinned: !!r.pinned,
     createdAt: r.createdAt || Date.now(),
+    updatedAt: r.updatedAt || null,
     doneAt: r.doneAt || null,
   };
 }
+const kindOf = m => m.kind === 'note' ? 'note' : 'todo';
 
 function addDays(str, n){
   const d = new Date(str + 'T00:00:00'); d.setDate(d.getDate() + n);
@@ -133,6 +183,18 @@ function fmtDay(str){
   const [y, m, d] = str.split('-').map(Number);
   return (y !== new Date().getFullYear() ? y + '年' : '') + m + '月' + d + '日';
 }
+function dayKey(ts){
+  const d = new Date(ts);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function dayLabel(key){
+  const t = todayStr();
+  if(key === t) return '今天';
+  if(key === addDays(t, -1)) return '昨天';
+  const wd = '日一二三四五六'[new Date(key + 'T00:00:00').getDay()];
+  return fmtDay(key) + ' · 周' + wd;
+}
+function hm(ts){ const d = new Date(ts); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); }
 function dueInfo(due){
   if(!due) return null;
   const t = todayStr();
@@ -144,9 +206,9 @@ function dueInfo(due){
 }
 function fmtCreated(ts){
   const d = new Date(ts);
-  return (d.getMonth()+1) + '月' + d.getDate() + '日 ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  return (d.getMonth()+1) + '月' + d.getDate() + '日 ' + hm(ts);
 }
-function sortMemos(list){
+function sortTodos(list){
   return list.sort((a, b) =>
     (a.done - b.done) ||
     (a.done ? (b.doneAt || 0) - (a.doneAt || 0) : 0) ||
@@ -155,22 +217,78 @@ function sortMemos(list){
     (b.createdAt - a.createdAt));
 }
 
-/* ---------- 骨架（只渲染一次，保证输入框内容不丢） ---------- */
+/* ---------- 骨架（切换标签时重建，输入框内容会被保留） ---------- */
+function saveDrafts(){
+  OWNERS.forEach(o => {
+    const ta = document.getElementById('q-' + o);
+    if(!ta) return;
+    state.drafts[state.mode][o] = {
+      text: ta.value,
+      title: (document.getElementById('t-' + o) || {}).value || '',
+      due: (document.getElementById('d-' + o) || {}).value || '',
+    };
+  });
+}
 function renderSkeleton(){
+  const isNote = state.mode === 'note';
   document.getElementById('cols').innerHTML = OWNERS.map(o => {
-    const a = AUTHORS[o];
+    const a = AUTHORS[o], d = state.drafts[state.mode][o] || {};
     return '<section class="col ' + o + '" data-owner="' + o + '">'
       + '<div class="col-head"><div class="avatar">' + a.emoji + '</div><div>'
-      + '<h2>' + a.name + '的备忘录</h2><div class="sub" id="sub-' + o + '"></div></div></div>'
+      + '<h2>' + a.name + (isNote ? '的日常记录' : '的 TODO') + '</h2><div class="sub" id="sub-' + o + '"></div></div></div>'
       + '<div class="quick">'
-      + '<textarea id="q-' + o + '" placeholder="' + a.name + '要记的事…（Enter 添加，Shift+Enter 换行）"></textarea>'
-      + '<div class="row"><label for="d-' + o + '">提醒日期</label><input type="date" id="d-' + o + '">'
-      + '<button class="addbtn" data-owner="' + o + '">添加</button></div></div>'
+      + (isNote ? '<input class="qtitle" id="t-' + o + '" maxlength="40" placeholder="标题（可不填）" value="' + escapeHtml(d.title || '') + '">' : '')
+      + '<textarea id="q-' + o + '" placeholder="' + (isNote ? a.name + '今天想记点什么…' : a.name + '要做的事…') + '（Enter 添加，Shift+Enter 换行）">' + escapeHtml(d.text || '') + '</textarea>'
+      + '<div class="row">'
+      + (isNote ? '<label>' + dayLabel(todayStr()) + '</label>' : '<label for="d-' + o + '">提醒日期</label><input type="date" id="d-' + o + '" value="' + escapeHtml(d.due || '') + '">')
+      + '<button class="addbtn" data-owner="' + o + '">' + (isNote ? '记下来' : '添加') + '</button></div></div>'
       + '<div class="list" id="list-' + o + '"></div></section>';
   }).join('');
+  document.querySelectorAll('#modeTabs button').forEach(b => b.classList.toggle('on', b.dataset.m === state.mode));
+  document.getElementById('filter').hidden = isNote;
+  document.getElementById('modeDesc').textContent = MODE_INFO[state.mode].desc;
 }
 
-function itemHTML(m){
+/* ---------- 日常记录 ---------- */
+function noteHTML(m){
+  if(state.editing === m.id){
+    return '<div class="note edit-box" data-id="' + m.id + '">'
+      + '<input id="e-title" maxlength="40" placeholder="标题（可不填）" value="' + escapeHtml(m.title) + '">'
+      + '<textarea id="e-text">' + escapeHtml(m.text) + '</textarea>'
+      + '<div class="row"><span class="sp"></span><button class="btn sm cancel">取消</button><button class="btn sm primary save">保存</button></div>'
+      + '</div>';
+  }
+  return '<div class="note' + (m.pinned ? ' pinned' : '') + '" data-id="' + m.id + '">'
+    + (m.title ? '<div class="ntitle">' + escapeHtml(m.title) + '</div>' : '')
+    + '<div class="txt">' + escapeHtml(m.text) + '</div>'
+    + '<div class="nfoot">'
+    + '<span>' + hm(m.createdAt) + (m.updatedAt ? ' · 已编辑' : '') + '</span>'
+    + '<span class="acts"><button class="pin">' + (m.pinned ? '取消置顶' : '置顶') + '</button><button class="edit">编辑</button><button class="del">删除</button></span>'
+    + '</div></div>';
+}
+function renderNotes(o, mine){
+  const box = document.getElementById('list-' + o);
+  const today = mine.filter(m => dayKey(m.createdAt) === todayStr()).length;
+  document.getElementById('sub-' + o).innerHTML = '共 <b>' + mine.length + '</b> 条' + (today ? ' · 今天写了 <b>' + today + '</b> 条' : '');
+  if(!mine.length){
+    box.innerHTML = '<div class="empty"><span class="big">' + AUTHORS[o].emoji + '</span>' + MODE_INFO.note.empty + '</div>';
+    return;
+  }
+  const pinned = mine.filter(m => m.pinned).sort((a, b) => b.createdAt - a.createdAt);
+  const rest = mine.filter(m => !m.pinned).sort((a, b) => b.createdAt - a.createdAt);
+  let html = '';
+  if(pinned.length) html += '<div class="day-sep">📌 置顶</div>' + pinned.map(noteHTML).join('');
+  let cur = '';
+  for(const m of rest){
+    const k = dayKey(m.createdAt);
+    if(k !== cur){ cur = k; html += '<div class="day-sep">' + dayLabel(k) + '</div>'; }
+    html += noteHTML(m);
+  }
+  box.innerHTML = html;
+}
+
+/* ---------- TODO ---------- */
+function todoHTML(m){
   if(state.editing === m.id){
     return '<div class="memo edit-box" data-id="' + m.id + '"><div class="mbody">'
       + '<textarea id="e-text">' + escapeHtml(m.text) + '</textarea>'
@@ -188,62 +306,84 @@ function itemHTML(m){
     + '<span>' + (m.done && m.doneAt ? '完成于 ' + fmtCreated(m.doneAt) : fmtCreated(m.createdAt)) + '</span>'
     + '</div></div>'
     + '<div class="acts">'
-    + (m.done ? '' : '<button class="pin" title="' + (m.pinned ? '取消置顶' : '置顶') + '">' + (m.pinned ? '取消置顶' : '置顶') + '</button>')
+    + (m.done ? '' : '<button class="pin">' + (m.pinned ? '取消置顶' : '置顶') + '</button>')
     + '<button class="edit">编辑</button><button class="del">删除</button></div>'
     + '</div>';
 }
-
-function renderList(o){
-  const mine = state.memos.filter(m => m.owner === o);
+function renderTodos(o, mine){
   const todo = mine.filter(m => !m.done).length, done = mine.length - todo;
   const over = mine.filter(m => !m.done && m.due && m.due < todayStr()).length;
   document.getElementById('sub-' + o).innerHTML =
     '<b>' + todo + '</b> 项待办 · <b>' + done + '</b> 项已完成' + (over ? ' · <span style="color:#d9465f">' + over + ' 项已过期</span>' : '');
-
-  let list = sortMemos(mine.slice());
+  let list = sortTodos(mine.slice());
   if(state.filter === 'todo') list = list.filter(m => !m.done);
   if(state.filter === 'done') list = list.filter(m => m.done);
-
   const box = document.getElementById('list-' + o);
   if(!list.length){
     const name = AUTHORS[o].name;
     box.innerHTML = '<div class="empty"><span class="big">' + AUTHORS[o].emoji + '</span>'
-      + (state.filter === 'done' ? name + '还没有完成的事项' : state.filter === 'todo' ? '待办都清空啦 🎉' : name + '的备忘录还是空的<br>在上面写下第一件事吧')
+      + (state.filter === 'done' ? name + '还没有完成的事项' : state.filter === 'todo' ? '待办都清空啦 🎉' : name + MODE_INFO.todo.empty)
       + '</div>';
     return;
   }
   let html = '', sepDone = false;
   for(const m of list){
-    if(state.filter === 'all' && m.done && !sepDone){
-      html += '<div class="sep">已完成 ' + done + '</div>'; sepDone = true;
-    }
-    html += itemHTML(m);
+    if(state.filter === 'all' && m.done && !sepDone){ html += '<div class="sep">已完成 ' + done + '</div>'; sepDone = true; }
+    html += todoHTML(m);
   }
   box.innerHTML = html;
-  const ta = document.getElementById('e-text');
-  if(ta && box.contains(ta)){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
 }
 
+function renderList(o){
+  const mine = state.memos.filter(m => m.owner === o && kindOf(m) === state.mode);
+  if(state.mode === 'note') renderNotes(o, mine); else renderTodos(o, mine);
+  const ta = document.getElementById('e-text'), box = document.getElementById('list-' + o);
+  if(ta && box.contains(ta)){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+}
 function renderStats(){
-  const t = o => state.memos.filter(m => m.owner === o && !m.done).length;
-  document.getElementById('stats').innerHTML =
-    '<div class="chip">' + authorBadge('deer') + ' 待办 <b>' + t('deer') + '</b></div>'
-    + '<div class="chip">' + authorBadge('dog') + ' 待办 <b>' + t('dog') + '</b></div>'
-    + '<div class="chip">已完成 <b>' + state.memos.filter(m => m.done).length + '</b></div>';
+  const notes = state.memos.filter(m => kindOf(m) === 'note');
+  const todos = state.memos.filter(m => kindOf(m) === 'todo');
+  const pending = todos.filter(m => !m.done);
+  document.getElementById('nNote').textContent = notes.length;
+  document.getElementById('nTodo').textContent = pending.length;
+  const el = document.getElementById('stats');
+  if(state.mode === 'note'){
+    const t = notes.filter(m => dayKey(m.createdAt) === todayStr()).length;
+    el.innerHTML = '<div class="chip">' + authorBadge('deer') + ' <b>' + notes.filter(m => m.owner === 'deer').length + '</b> 条</div>'
+      + '<div class="chip">' + authorBadge('dog') + ' <b>' + notes.filter(m => m.owner === 'dog').length + '</b> 条</div>'
+      + '<div class="chip">今天 <b>' + t + '</b> 条</div>';
+  } else {
+    el.innerHTML = '<div class="chip">' + authorBadge('deer') + ' 待办 <b>' + pending.filter(m => m.owner === 'deer').length + '</b></div>'
+      + '<div class="chip">' + authorBadge('dog') + ' 待办 <b>' + pending.filter(m => m.owner === 'dog').length + '</b></div>'
+      + '<div class="chip">已完成 <b>' + todos.filter(m => m.done).length + '</b></div>';
+  }
 }
 function renderAll(){ OWNERS.forEach(renderList); renderStats(); }
 
+function switchMode(mode){
+  if(mode === state.mode) return;
+  saveDrafts();
+  state.mode = mode; state.editing = null;
+  localStorage.setItem(MODE_KEY, mode);
+  renderSkeleton(); renderAll();
+}
+
 /* ---------- 操作 ---------- */
 async function addMemo(o){
-  const ta = document.getElementById('q-' + o), dt = document.getElementById('d-' + o);
+  const ta = document.getElementById('q-' + o);
   const text = ta.value.trim();
   if(!text){ toast('先写点内容吧'); ta.focus(); return; }
-  const rec = normalize({owner: o, text, due: dt.value});
+  const isNote = state.mode === 'note';
+  const rec = isNote
+    ? normalize({kind: 'note', owner: o, text, title: document.getElementById('t-' + o).value.trim()})
+    : normalize({kind: 'todo', owner: o, text, due: document.getElementById('d-' + o).value});
   await store.put(rec);
   state.memos.push(rec);
-  ta.value = ''; dt.value = '';
+  ta.value = '';
+  if(isNote) document.getElementById('t-' + o).value = ''; else document.getElementById('d-' + o).value = '';
+  state.drafts[state.mode][o] = {};
   renderList(o); renderStats();
-  toast('已添加到' + AUTHORS[o].name + '的备忘录');
+  toast(isNote ? '记下来啦 ✍️' : '已添加到' + AUTHORS[o].name + '的 TODO');
   ta.focus();
 }
 async function update(rec){
@@ -254,7 +394,7 @@ async function update(rec){
 document.getElementById('cols').addEventListener('click', async e => {
   const add = e.target.closest('.addbtn');
   if(add){ addMemo(add.dataset.owner); return; }
-  const item = e.target.closest('.memo');
+  const item = e.target.closest('.memo, .note');
   if(!item) return;
   const m = state.memos.find(x => x.id === item.dataset.id);
   if(!m) return;
@@ -277,11 +417,14 @@ document.getElementById('cols').addEventListener('click', async e => {
   } else if(e.target.closest('.save')){
     const text = document.getElementById('e-text').value.trim();
     if(!text){ toast('内容不能为空'); return; }
-    await update({...m, text, due: document.getElementById('e-due').value});
+    const patch = kindOf(m) === 'note'
+      ? {title: document.getElementById('e-title').value.trim(), updatedAt: Date.now()}
+      : {due: document.getElementById('e-due').value};
+    await update({...m, text, ...patch});
     state.editing = null; renderList(o); renderStats();
     toast('已保存 ✓');
   } else if(e.target.closest('.del')){
-    if(!confirm('确定删除这条备忘吗？')) return;
+    if(!confirm(kindOf(m) === 'note' ? '确定删除这条记录吗？' : '确定删除这条待办吗？')) return;
     await store.remove(m.id);
     state.memos = state.memos.filter(x => x.id !== m.id);
     if(state.editing === m.id) state.editing = null;
@@ -294,11 +437,16 @@ document.getElementById('cols').addEventListener('keydown', e => {
   if(e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
   if(e.target.matches('.quick textarea')){
     e.preventDefault(); addMemo(e.target.id.slice(2));
+  } else if(e.target.matches('.quick .qtitle')){
+    e.preventDefault(); document.getElementById('q-' + e.target.id.slice(2)).focus();
   } else if(e.target.id === 'e-text' && (e.metaKey || e.ctrlKey)){
-    e.preventDefault(); e.target.closest('.memo').querySelector('.save').click();
+    e.preventDefault(); e.target.closest('.memo, .note').querySelector('.save').click();
   }
 });
 
+document.getElementById('modeTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-m]'); if(b) switchMode(b.dataset.m);
+});
 document.getElementById('filter').addEventListener('click', e => {
   const b = e.target.closest('button[data-f]'); if(!b) return;
   state.filter = b.dataset.f;
@@ -314,7 +462,7 @@ document.getElementById('importFile').onchange = async e => {
     const added = await importBackup(f, store, state.memos, normalize);
     state.memos = state.memos.concat(added);
     renderAll();
-    toast('已导入 ' + added.length + ' 条备忘');
+    toast('已导入 ' + added.length + ' 条');
   }catch(err){ toast('导入失败：文件格式不正确'); }
   e.target.value = '';
 };

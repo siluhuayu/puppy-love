@@ -257,7 +257,7 @@ var Sync = (function(){
     try{
       var c = JSON.parse(localStorage.getItem(CFG_KEY));
       if(c && c.owner && c.repo && c.token){
-        return {owner:c.owner, repo:c.repo, token:c.token, branch:c.branch || 'main',
+        return {owner:c.owner, repo:c.repo, token:cleanToken(c.token), branch:c.branch || 'main',
                 api:(c.api || 'https://api.github.com').replace(/\/+$/, '')};
       }
     }catch(e){}
@@ -479,6 +479,22 @@ var Sync = (function(){
   }
 
   /* ---------- 设置面板 ---------- */
+  /* 从输入里提取真正的令牌：去掉空格、引号、零宽字符，以及误被自动填充进去的其它内容 */
+  function cleanToken(raw){
+    var t = String(raw || '').replace(/[\u200B-\u200D\uFEFF\u00A0]/g, '').replace(/\s+/g, '');
+    var m = t.match(/github_pat_[A-Za-z0-9_]{20,}/) || t.match(/gh[pousr]_[A-Za-z0-9]{30,}/);
+    if(m) return m[0];
+    return t.replace(/^(bearer|token)[:=]?/i, '').replace(/^["'“”‘’]+|["'“”‘’]+$/g, '');
+  }
+  function tokenHint(t){
+    if(!t) return '没有填写令牌';
+    var kind = /^github_pat_/.test(t) ? 'Fine-grained 令牌' : /^ghp_/.test(t) ? '经典令牌' : '格式不像 GitHub 令牌';
+    var show = t.length > 16 ? t.slice(0, 15) + '…' + t.slice(-4) : t;
+    var warn = (/^github_pat_/.test(t) && t.length !== 93) ? '（正常应为 93 位，可能没复制完整）'
+             : (/^ghp_/.test(t) && t.length !== 40) ? '（正常应为 40 位，可能没复制完整）'
+             : (!/^(github_pat_|gh[pousr]_)/.test(t)) ? '（GitHub 令牌应以 github_pat_ 开头）' : '';
+    return '收到的令牌：' + show + '，共 ' + t.length + ' 位，' + kind + warn;
+  }
   function val(id){ var x = document.getElementById(id); return x ? x.value.trim() : ''; }
   function field(id, label, v, ph){
     return '<div class="field"><label for="' + id + '">' + label + '</label><input type="text" id="' + id + '" value="'
@@ -500,7 +516,7 @@ var Sync = (function(){
       + field('sRepo', '仓库名', c.repo, '例如：puppy-love')
       + field('sBranch', '分支', c.branch || 'main', 'main')
       + '<div class="field sh-full"><label for="sToken">访问令牌（Fine-grained token）</label><div class="sh-tok">'
-      + '<input type="password" id="sToken" value="' + escapeHtml(c.token || '') + '" placeholder="github_pat_…" autocomplete="off">'
+      + '<input type="text" class="tok-mask" id="sToken" name="gh-access-token" value="' + escapeHtml(c.token || '') + '" placeholder="github_pat_…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">'
       + '<button type="button" class="btn sm" id="sEye">显示</button></div></div>'
       + '<details class="sh-adv"' + (c.api && c.api !== 'https://api.github.com' ? ' open' : '') + '><summary>高级设置</summary>'
       + field('sApi', 'API 地址（一般不用改）', c.api || 'https://api.github.com', 'https://api.github.com') + '</details>'
@@ -516,8 +532,8 @@ var Sync = (function(){
     document.getElementById('syncClose').onclick = closePanel;
     document.getElementById('sEye').onclick = function(){
       var t = document.getElementById('sToken');
-      t.type = t.type === 'password' ? 'text' : 'password';
-      this.textContent = t.type === 'password' ? '显示' : '隐藏';
+      t.classList.toggle('tok-mask');
+      this.textContent = t.classList.contains('tok-mask') ? '显示' : '隐藏';
     };
     document.getElementById('sSave').onclick = saveFromPanel;
     if(on){
@@ -532,7 +548,8 @@ var Sync = (function(){
   }
   async function saveFromPanel(){
     var btn = document.getElementById('sSave');
-    var c = {owner: val('sOwner'), repo: val('sRepo'), branch: val('sBranch') || 'main', token: val('sToken'), api: val('sApi') || 'https://api.github.com'};
+    var c = {owner: val('sOwner').replace(/^@/, ''), repo: val('sRepo'), branch: val('sBranch') || 'main', token: cleanToken(val('sToken')), api: val('sApi') || 'https://api.github.com'};
+    var tokInput = document.getElementById('sToken'); if(tokInput) tokInput.value = c.token;
     var m = (c.repo + ' ' + c.owner).match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)/i);
     if(m){ c.owner = m[1]; c.repo = m[2].replace(/\.git$/, ''); }
     if(!c.owner || !c.repo || !c.token){ toast('用户名、仓库名和令牌都要填'); return; }
@@ -548,9 +565,12 @@ var Sync = (function(){
     }catch(e){
       if(old) localStorage.setItem(CFG_KEY, old); else localStorage.removeItem(CFG_KEY);
       btn.disabled = false; btn.textContent = enabled() ? '保存设置' : '连接并开启同步';
-      toast(e.message);
+      var detail = e.status === 401
+        ? 'GitHub 不认这个令牌。' + tokenHint(c.token) + '。请回 GitHub 令牌页确认它没有被删除或过期；不确定的话，重新生成一个，点复制按钮后直接粘贴进来。'
+        : e.message;
+      toast(e.status === 401 ? 'GitHub 不认这个令牌，看下方说明' : e.message);
       var info = document.getElementById('syncInfo');
-      if(info) info.innerHTML = '<div class="se">' + escapeHtml(e.message) + '</div>';
+      if(info) info.innerHTML = '<div class="se">' + escapeHtml(detail) + '</div>';
     }
   }
   function setupLink(){
