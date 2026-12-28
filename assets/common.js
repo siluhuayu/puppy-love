@@ -726,7 +726,7 @@ function createSyncedStore(module, base){
 var PWA = (function(){
   var script = document.currentScript;
   var root = script && script.src ? new URL('../', script.src) : null;
-  var deferred = null, listeners = [];
+  var deferred = window.__bip || null, listeners = [];
   var standalone = function(){
     return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   };
@@ -738,7 +738,7 @@ var PWA = (function(){
     });
   }
   window.addEventListener('beforeinstallprompt', function(e){
-    e.preventDefault(); deferred = e;
+    e.preventDefault(); deferred = e; window.__bip = e;
     listeners.forEach(function(f){ f(true); });
   });
   window.addEventListener('appinstalled', function(){
@@ -802,7 +802,7 @@ var PWA = (function(){
       if(!deferred) return false;
       deferred.prompt();
       var r = await deferred.userChoice;
-      deferred = null;
+      deferred = null; window.__bip = null;
       listeners.forEach(function(f){ f(false); });
       return r && r.outcome === 'accepted';
     }

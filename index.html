@@ -4,12 +4,13 @@
 <meta data-page-node-id="zBV0zx55mzd1vm0q68q5cR" name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>🦌❤️🐶</title>
 <link rel="manifest" href="manifest.webmanifest">
+<script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;});</script>
 <meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
 <link rel="icon" type="image/png" href="icons/icon-96.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link data-page-node-id="3NJiwRc3V6vHFaCDBheEIO" rel="stylesheet" href="assets/common.css?v=20261228-app2">
+<link data-page-node-id="3NJiwRc3V6vHFaCDBheEIO" rel="stylesheet" href="assets/common.css?v=20261228-app3">
 <style data-page-node-id="y6ddncdhEZVZjgz9l9gAF9" data-pnid-children="Ms8fDdwHDTGNXw1tGCcWCw">
   body{
     background:
@@ -73,12 +74,7 @@
   <div class="tag sign">长长的人生，我们手牵手慢慢地走</div>
   <div data-page-node-id="m7ZWZeH5NDlhPmWJJUOuYn" class="who-row"><span data-page-node-id="mD4nxeT5RGSe2P3zPHo2Dq" class="author-badge deer">🦌 露宝</span><span data-page-node-id="vhqpaIrb7bHK66VEA2yXHZ">&amp;</span><span data-page-node-id="NtGkpKl5TNLckVShZjsF6u" class="author-badge dog">🐶 狗狗</span></div>
   <div data-page-node-id="foYMz8CWCUgrM1kfFGPK9t" class="counter">在一起已经 <b data-page-node-id="61pupdESpCtUjYpfDub16L" id="days">0</b> 天啦</div>
-  <div class="install-bar" id="installBar">
-    <img src="icons/icon-96.png" alt="">
-    <div class="it"><b>装到手机桌面</b><span>像 App 一样点图标打开，没网也能看</span></div>
-    <button class="btn primary sm" id="installBtn">安装</button>
-    <button class="ix" id="installX" title="先不装">×</button>
-  </div>
+
 </div>
 
 <div data-page-node-id="UWakEjVyLNspbOSF6jUX4C" class="cards">
@@ -110,27 +106,26 @@
 
 
 
-<div class="install-row"><button class="install-link" id="installLink">📲 安装到手机 / 电脑桌面</button></div>
+<div class="install-bar" id="installBar">
+  <img src="icons/icon-96.png" alt="">
+  <div class="it"><b>装到手机桌面</b><span>像 App 一样点图标打开，没网也能看</span></div>
+  <button class="btn primary sm" id="installBtn">安装</button>
+  <button class="ix" id="installX" title="先不装">×</button>
+</div>
 
-<script data-page-node-id="85oYyL5djh4S96ee9419Bi" src="assets/common.js?v=20261228-app2"></script>
+<script data-page-node-id="85oYyL5djh4S96ee9419Bi" src="assets/common.js?v=20261228-app3"></script>
 <script data-page-node-id="fn480BIzuHJBa5jTSY9WtA" data-pnid-children="KAaYn7iNYjmkZa5FXiBdpF">
   document.getElementById('nav').innerHTML = renderNav('', '');
   document.getElementById('days').textContent = daysTogether();
 
   (function(){
-    var bar = document.getElementById('installBar'), btn = document.getElementById('installBtn');
-    var KEY = 'puppy-install-hide';                       /* 只在本次打开期间隐藏，下次打开还会提示 */
-    var mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var show = function(){
-      var can = PWA.canInstall();
-      btn.textContent = can ? '安装' : '怎么装';
-      bar.classList.toggle('show', !PWA.standalone() && !sessionStorage.getItem(KEY) && (can || mobile));
-    };
+    var bar = document.getElementById('installBar');
+    var closed = false;                                   /* × 只关这一次，不做任何长期记录 */
+    var show = function(){ bar.classList.toggle('show', !PWA.standalone() && !closed); document.body.classList.toggle('has-install-bar', bar.classList.contains('show')); };
     PWA.onChange(show); show();
-    btn.onclick = function(){ PWA.installOrGuide(); };
-    document.getElementById('installX').onclick = function(){ sessionStorage.setItem(KEY, '1'); show(); };
-    document.getElementById('installLink').onclick = function(){ PWA.installOrGuide(); };
-    try{ localStorage.removeItem('puppy-install-dismiss'); }catch(e){}
+    document.getElementById('installBtn').onclick = function(){ PWA.installOrGuide(); };
+    document.getElementById('installX').onclick = function(){ closed = true; show(); };
+    try{ localStorage.removeItem('puppy-install-dismiss'); sessionStorage.removeItem('puppy-install-hide'); }catch(e){}
   })();
 </script>
 
