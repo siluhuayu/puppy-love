@@ -135,40 +135,92 @@ function openLightbox(src){
   lb.classList.add('open');
 }
 
-/* 照片压缩为 JPEG dataURL */
-function compressImage(file, maxDim, quality){
-  maxDim = maxDim || 1400; quality = quality || 0.82;
-  return new Promise((resolve, reject)=>{
-    const reader = new FileReader();
-    reader.onload = () => {
+/* ---------- 照片：选择 / 拍照 / 压缩 ---------- */
+const IMG_EXT = /\.(jpe?g|png|gif|webp|heic|heif|bmp|avif)$/i;
+/* 有些手机相册返回的照片没有类型，按文件名再判断一次 */
+function isImageFile(f){
+  if(!f) return false;
+  if(f.type && f.type.indexOf('image/') === 0) return true;
+  return (!f.type || f.type === 'application/octet-stream') && IMG_EXT.test(f.name || '');
+}
+function isHeic(f){ return /heic|heif/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || ''); }
+
+/* 先用 createImageBitmap（省内存、会按拍摄方向自动转正），不行再退回 <img> */
+async function decodeImage(file){
+  if(window.createImageBitmap){
+    try{ return await createImageBitmap(file, {imageOrientation: 'from-image'}); }catch(e){}
+    try{ return await createImageBitmap(file); }catch(e){}
+  }
+  const url = URL.createObjectURL(file);
+  try{
+    return await new Promise((res, rej) => {
       const img = new Image();
-      img.onload = () => {
-        let w = img.width, h = img.height;
-        const scale = Math.min(1, maxDim / Math.max(w,h));
-        w = Math.round(w*scale); h = Math.round(h*scale);
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0,0,w,h);
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.onerror = reject;
-      img.src = reader.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
+      img.onload = () => res(img);
+      img.onerror = () => rej(new Error('decode'));
+      img.src = url;
+    });
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
 
-/* 批量读取图片文件 */
-async function readImageFiles(fileList){
-  const arr = [...fileList].filter(f => f.type.startsWith('image/'));
-  const out = [];
-  for(const f of arr){
-    try{ out.push(await compressImage(f)); }catch(e){ /* 跳过损坏文件 */ }
-  }
+/* 照片压缩为 JPEG dataURL（最长边 1400） */
+async function compressImage(file, maxDim, quality){
+  maxDim = maxDim || 1400; quality = quality || 0.82;
+  const img = await decodeImage(file);
+  let w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
+  if(!w || !h) throw new Error('decode');
+  const scale = Math.min(1, maxDim / Math.max(w, h));
+  w = Math.max(1, Math.round(w * scale)); h = Math.max(1, Math.round(h * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  if(img.close) img.close();
+  const out = canvas.toDataURL('image/jpeg', quality);
+  canvas.width = canvas.height = 0;
   return out;
+}
+
+/* 批量读取图片：会提示处理进度和失败原因，不再悄悄丢图 */
+async function readImageFiles(fileList){
+  const all = [...(fileList || [])];
+  const arr = all.filter(isImageFile);
+  const skipped = all.length - arr.length;
+  const out = []; let heicFail = 0, otherFail = 0;
+  if(arr.length > 1) toast('正在处理 ' + arr.length + ' 张照片…');
+  for(const f of arr){
+    try{ out.push(await compressImage(f)); }
+    catch(e){ if(isHeic(f)) heicFail++; else otherFail++; }
+  }
+  const msgs = [];
+  if(heicFail) msgs.push(heicFail + ' 张 HEIC 格式照片无法读取（可在相机设置里把照片格式改成「兼容性最佳 / JPG」）');
+  if(otherFail) msgs.push(otherFail + ' 张照片读取失败');
+  if(skipped) msgs.push(skipped + ' 个文件不是图片');
+  if(msgs.length) toast(msgs.join('；'));
+  else if(out.length) toast('已添加 ' + out.length + ' 张照片');
+  return out;
+}
+
+/* 照片选择区：「相册」和「拍照」都用 label 直接触发，手机 App 里也能打开 */
+function photoPickerHTML(dzId){
+  return '<div class="pick-row">'
+    + '<label class="dropzone" id="' + dzId + '" for="fFiles">🖼 从相册选择<span class="pk-sub">可多选，电脑上也能把图片拖进来</span></label>'
+    + '<label class="cam-btn" for="fCam">📷<span>拍照</span></label>'
+    + '</div>'
+    + '<input type="file" id="fFiles" class="file-hide" accept="image/*" multiple>'
+    + '<input type="file" id="fCam" class="file-hide" accept="image/*" capture="environment">';
+}
+/* 绑定相册 / 拍照 / 拖拽，选完后清空输入框（同一张照片可以再选一次） */
+function bindPhotoPicker(dzId, onFiles){
+  ['fFiles', 'fCam'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.onchange = () => { const fl = [...el.files]; el.value = ''; if(fl.length) onFiles(fl); };
+  });
+  const dz = document.getElementById(dzId);
+  if(!dz) return;
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('drag'); };
+  dz.ondragleave = () => dz.classList.remove('drag');
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove('drag'); const fl = [...e.dataTransfer.files]; if(fl.length) onFiles(fl); };
 }
 
 /* ---------- 备份导入导出 ---------- */

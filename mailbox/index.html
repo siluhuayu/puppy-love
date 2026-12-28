@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
 <link rel="icon" type="image/png" href="../icons/icon-96.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
-<link rel="stylesheet" href="../assets/common.css?v=20261228-app4">
+<link rel="stylesheet" href="../assets/common.css?v=20261228-photo">
 <style>
   .page{max-width:1120px; margin:0 auto; padding:24px 24px 56px}
   .bar{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:20px}
@@ -125,7 +125,7 @@
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="../assets/common.js?v=20261228-app4"></script>
+<script src="../assets/common.js?v=20261228-photo"></script>
 <script>
 const store = createSyncedStore('mailbox', createStore('puppy-mailbox', 'letters'));
 const STAMPS = ['💌','🐾','🌸','🫧','🌙','⭐️'];
@@ -285,8 +285,7 @@ function renderEdit(){
         <input type="text" id="fSign" maxlength="30" placeholder="例如：爱你的狗狗" value="${escapeHtml(d.sign)}"></div>
       <div class="field">
         <label>图片</label>
-        <div class="dropzone" id="dz">点击选择图片，或把图片拖到这里<br>支持多选，自动压缩后存在本地</div>
-        <input type="file" id="fFiles" accept="image/*" multiple hidden>
+        ${photoPickerHTML('dz')}
         <div class="thumbs" id="thumbs">
           ${d.photos.map((s,i)=>`<div class="thumb"><img src="${s}" alt=""><button data-i="${i}" class="rmPhoto">×</button></div>`).join('')}
         </div>
@@ -321,21 +320,11 @@ function bindEdit(){
     captureEdit(); d.stamp = b.dataset.s; renderEdit();
   });
 
-  const dz = document.getElementById('dz'), files = document.getElementById('fFiles');
-  dz.onclick = () => files.click();
-  files.onchange = async () => {
+  bindPhotoPicker('dz', async fl => {
     captureEdit();
-    d.photos = d.photos.concat(await readImageFiles(files.files));
+    d.photos = d.photos.concat(await readImageFiles(fl));
     renderEdit();
-  };
-  dz.ondragover = e => { e.preventDefault(); dz.classList.add('drag'); };
-  dz.ondragleave = () => dz.classList.remove('drag');
-  dz.ondrop = async e => {
-    e.preventDefault(); dz.classList.remove('drag');
-    captureEdit();
-    d.photos = d.photos.concat(await readImageFiles(e.dataTransfer.files));
-    renderEdit();
-  };
+  });
   document.querySelectorAll('.rmPhoto').forEach(b => b.onclick = () => {
     captureEdit(); d.photos.splice(+b.dataset.i, 1); renderEdit();
   });

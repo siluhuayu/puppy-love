@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
 <link rel="icon" type="image/png" href="../icons/icon-96.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
-<link rel="stylesheet" href="../assets/common.css?v=20261228-app4">
+<link rel="stylesheet" href="../assets/common.css?v=20261228-photo">
 <style>
   .layout{display:grid; grid-template-columns:minmax(0,1fr) 400px; height:calc(100vh - var(--nav-h))}
   .cal-wrap{overflow-y:auto; padding:20px 24px 40px; min-height:0}
@@ -160,7 +160,7 @@
   </aside>
 </div>
 
-<script src="../assets/common.js?v=20261228-app4"></script>
+<script src="../assets/common.js?v=20261228-photo"></script>
 <script>
 const DEFAULT_MOODS = [
   {e:'😊', n:'开心'}, {e:'🥰', n:'爱'},   {e:'🥹', n:'感动'}, {e:'😭', n:'流泪'},
@@ -389,8 +389,7 @@ function renderForm(editing){
     </div>
     <div class="field">
       <label>照片</label>
-      <div class="dropzone" id="dz">点击选择照片，或拖图片到这里<br>支持多选，自动压缩后存在本地</div>
-      <input type="file" id="fFiles" accept="image/*" multiple hidden>
+      ${photoPickerHTML('dz')}
       <div class="thumbs" id="thumbs">
         ${photos.map((s,i)=>`<div class="thumb"><img src="${s}" alt=""><button data-i="${i}" class="rmPhoto">×</button></div>`).join('')}
       </div>
@@ -496,23 +495,12 @@ function bindForm(){
     document.getElementById('mName').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); addMood(); } };
   }
 
-  const dz = document.getElementById('dz'), files = document.getElementById('fFiles');
-  dz.onclick = () => files.click();
-  files.onchange = async () => {
+  bindPhotoPicker('dz', async fl => {
     captureForm(target);
-    const imgs = await readImageFiles(files.files);
+    const imgs = await readImageFiles(fl);
     target.photos = (target.photos||[]).concat(imgs);
     renderSide();
-  };
-  dz.ondragover = e => { e.preventDefault(); dz.classList.add('drag'); };
-  dz.ondragleave = () => dz.classList.remove('drag');
-  dz.ondrop = async e => {
-    e.preventDefault(); dz.classList.remove('drag');
-    captureForm(target);
-    const imgs = await readImageFiles(e.dataTransfer.files);
-    target.photos = (target.photos||[]).concat(imgs);
-    renderSide();
-  };
+  });
   document.querySelectorAll('.rmPhoto').forEach(b => b.onclick = () => {
     captureForm(target);
     target.photos.splice(+b.dataset.i, 1);
