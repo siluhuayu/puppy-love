@@ -2,9 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>中国地图 · 🦌❤️🐶</title>
-<link rel="stylesheet" href="../../assets/common.css?v=20261224-v3">
+<link rel="manifest" href="../../manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
+<link rel="icon" type="image/png" href="../../icons/icon-96.png">
+<link rel="apple-touch-icon" href="../../icons/icon-180.png">
+<link rel="stylesheet" href="../../assets/common.css?v=20261228-app">
 <style>
   :root{
     --bg:#fdf7f5; --card:#ffffff; --text:#3d2b31; --sub:#8c7a80; --line:#f0e4e8;
@@ -275,6 +281,7 @@
   .toast.show{opacity:1; transform:translate(-50%,0)}
 
   @media (max-width: 900px){
+    aside{scroll-margin-top:calc(var(--nav-h) + 6px)}
     .layout{grid-template-columns:1fr; grid-template-rows:44vh 1fr; height:auto; min-height:calc(100vh - 61px - var(--nav-h))}
     aside{border-left:none; border-top:1px solid var(--line); min-height:56vh}
     header{flex-wrap:wrap; gap:8px 14px; padding:10px 14px}
@@ -342,7 +349,7 @@
 <div class="lightbox" id="lightbox"><img id="lightboxImg" alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script src="../../assets/common.js?v=20261224-v3"></script>
+<script src="../../assets/common.js?v=20261228-app"></script>
 <script src="assets/d3.min.js"></script>
 <script src="assets/china-data.js"></script>
 <script>
@@ -1059,6 +1066,7 @@ function openCountry(key, fly){
   refreshMapVisuals();
   renderPanel();
   if(fly) flyTo(key);
+  if(matchMedia('(max-width: 900px)').matches) setTimeout(function(){ document.querySelector('aside').scrollIntoView({behavior:'smooth', block:'start'}); }, fly ? 350 : 0);
 }
 
 /* ---------- 7. 顶部与侧栏事件 ---------- */

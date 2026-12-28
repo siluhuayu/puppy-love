@@ -1,5 +1,5 @@
 /* ============================================================
-   puppy's-love · 站点公共样式
+   🦌❤️🐶 · 站点公共样式
    暖粉主题 + 顶部导航 + 通用组件
    ============================================================ */
 
@@ -138,11 +138,54 @@ a{color:inherit}
 .scroll::-webkit-scrollbar-thumb{background:#ecd9e0; border-radius:8px}
 .scroll::-webkit-scrollbar-track{background:transparent}
 
+.site-nav .links .ti, .site-nav .links .ts{display:none}
+.site-nav .links .ti{font-style:normal}
+html{-webkit-tap-highlight-color:transparent}
+
+/* ---------- 手机：顶部只留标题和同步，导航移到底部标签栏 ---------- */
 @media (max-width: 760px){
+  :root{--tab-h:58px}
+  body{padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom, 0px))}
+  #nav, #siteNav{position:sticky; top:0; z-index:40}
   .site-nav{padding:0 14px; gap:10px}
-  .site-nav .links a{padding:6px 10px; font-size:13px}
-  .site-nav .days{display:none}
+  .site-nav .days{display:inline-block; padding:4px 10px; font-size:11px}
+  .site-nav .days b{font-size:13px}
+  .site-nav .links{
+    position:fixed; left:0; right:0; bottom:0; z-index:60; margin:0;
+    display:grid; grid-template-columns:repeat(4, 1fr); gap:0;
+    height:calc(var(--tab-h) + env(safe-area-inset-bottom, 0px)); padding:0 6px env(safe-area-inset-bottom, 0px);
+    background:rgba(255,255,255,.96); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border-top:1px solid var(--line); box-shadow:0 -4px 18px rgba(107,60,76,.06);
+  }
+  .site-nav .links a{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    padding:6px 0; border-radius:12px; margin:6px 4px; font-size:11px; color:var(--sub); background:none !important;
+  }
+  .site-nav .links a .ti{display:block; font-size:21px; line-height:1; filter:grayscale(.85); opacity:.65; transition:.15s}
+  .site-nav .links a .tl{display:none}
+  .site-nav .links a .ts{display:block}
+  .site-nav .links a.active{color:var(--accent-2); font-weight:700}
+  .site-nav .links a.active .ti{filter:none; opacity:1; transform:translateY(-1px) scale(1.08)}
+  .sync-btn span{max-width:5.5em; overflow:hidden; text-overflow:ellipsis}
+  .toast{bottom:calc(var(--tab-h) + 18px + env(safe-area-inset-bottom, 0px))}
 }
+@media (max-width: 380px){ .site-nav .days{display:none} }
+
+/* 装成 App 后：适配刘海屏、禁止页面整体回弹 */
+.is-app body{overscroll-behavior-y:none}
+.is-app .site-nav{padding-top:env(safe-area-inset-top, 0px); height:calc(var(--nav-h) + env(safe-area-inset-top, 0px))}
+
+/* 首页：安装到桌面横幅 */
+.install-bar{
+  display:none; max-width:560px; margin:18px auto 0; padding:12px 14px; border-radius:16px; align-items:center; gap:12px;
+  background:#fff; border:1px solid var(--accent-line); box-shadow:0 8px 24px rgba(224,90,126,.12); text-align:left;
+}
+.install-bar.show{display:flex}
+.install-bar img{width:44px; height:44px; border-radius:12px; flex:none}
+.install-bar .it{flex:1; min-width:0}
+.install-bar .it b{display:block; font-size:14px; color:var(--text)}
+.install-bar .it span{font-size:12px; color:var(--sub)}
+.install-bar .ix{border:none; background:none; color:var(--sub); font-size:18px; cursor:pointer; padding:0 2px}
 
 /* ---------- 添加人（露宝 / 狗狗） ---------- */
 .author-pick{display:flex; gap:8px}

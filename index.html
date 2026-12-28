@@ -1,9 +1,15 @@
 <!DOCTYPE html>
 <html data-page-node-id="Bv6Ew8266uMhA48NyBPha8" lang="zh-CN"><head data-page-node-id="dqEPYMgbCIcJl80ufkN4FI">
 <meta data-page-node-id="N63epctNW2Zt9o9wp4fjA9" charset="UTF-8">
-<meta data-page-node-id="zBV0zx55mzd1vm0q68q5cR" name="viewport" content="width=device-width, initial-scale=1.0">
+<meta data-page-node-id="zBV0zx55mzd1vm0q68q5cR" name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>🦌❤️🐶</title>
-<link data-page-node-id="3NJiwRc3V6vHFaCDBheEIO" rel="stylesheet" href="assets/common.css?v=20261224-v3">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
+<link rel="icon" type="image/png" href="icons/icon-96.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link data-page-node-id="3NJiwRc3V6vHFaCDBheEIO" rel="stylesheet" href="assets/common.css?v=20261228-app">
 <style data-page-node-id="y6ddncdhEZVZjgz9l9gAF9" data-pnid-children="Ms8fDdwHDTGNXw1tGCcWCw">
   body{
     background:
@@ -67,6 +73,12 @@
   <div class="tag sign">长长的人生，我们手牵手慢慢地走</div>
   <div data-page-node-id="m7ZWZeH5NDlhPmWJJUOuYn" class="who-row"><span data-page-node-id="mD4nxeT5RGSe2P3zPHo2Dq" class="author-badge deer">🦌 露宝</span><span data-page-node-id="vhqpaIrb7bHK66VEA2yXHZ">&amp;</span><span data-page-node-id="NtGkpKl5TNLckVShZjsF6u" class="author-badge dog">🐶 狗狗</span></div>
   <div data-page-node-id="foYMz8CWCUgrM1kfFGPK9t" class="counter">在一起已经 <b data-page-node-id="61pupdESpCtUjYpfDub16L" id="days">0</b> 天啦</div>
+  <div class="install-bar" id="installBar">
+    <img src="icons/icon-96.png" alt="">
+    <div class="it"><b>装到手机桌面</b><span>像 App 一样点图标打开，没网也能看</span></div>
+    <button class="btn primary sm" id="installBtn">安装</button>
+    <button class="ix" id="installX" title="不再提示">×</button>
+  </div>
 </div>
 
 <div data-page-node-id="UWakEjVyLNspbOSF6jUX4C" class="cards">
@@ -98,10 +110,20 @@
 
 
 
-<script data-page-node-id="85oYyL5djh4S96ee9419Bi" src="assets/common.js?v=20261224-v3"></script>
+<script data-page-node-id="85oYyL5djh4S96ee9419Bi" src="assets/common.js?v=20261228-app"></script>
 <script data-page-node-id="fn480BIzuHJBa5jTSY9WtA" data-pnid-children="KAaYn7iNYjmkZa5FXiBdpF">
   document.getElementById('nav').innerHTML = renderNav('', '');
   document.getElementById('days').textContent = daysTogether();
+
+  (function(){
+    var bar = document.getElementById('installBar');
+    var KEY = 'puppy-install-dismiss';
+    var dismissed = function(){ return Date.now() - (+localStorage.getItem(KEY) || 0) < 7 * 86400000; };
+    var show = function(v){ bar.classList.toggle('show', !!v && !PWA.standalone() && !dismissed()); };
+    PWA.onChange(show); show(PWA.canInstall());
+    document.getElementById('installBtn').onclick = function(){ PWA.install(); };
+    document.getElementById('installX').onclick = function(){ localStorage.setItem(KEY, Date.now()); show(false); };
+  })();
 </script>
 
 

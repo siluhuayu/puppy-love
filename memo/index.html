@@ -2,9 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>备忘录 · 🦌❤️🐶</title>
-<link rel="stylesheet" href="../assets/common.css?v=20261224-v3">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
+<link rel="icon" type="image/png" href="../icons/icon-96.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="stylesheet" href="../assets/common.css?v=20261228-app">
 <style>
   .page{max-width:1180px; margin:0 auto; padding:24px 24px 56px}
   .bar{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:18px}
@@ -140,7 +146,7 @@
   <div class="cols" id="cols"></div>
 </div>
 
-<script src="../assets/common.js?v=20261224-v3"></script>
+<script src="../assets/common.js?v=20261228-app"></script>
 <script>
 const store = createSyncedStore('memo', createStore('puppy-memo', 'memos'));
 const OWNERS = ['deer', 'dog'];

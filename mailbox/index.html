@@ -2,9 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>信箱 · 🦌❤️🐶</title>
-<link rel="stylesheet" href="../assets/common.css?v=20261224-v3">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
+<link rel="icon" type="image/png" href="../icons/icon-96.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="stylesheet" href="../assets/common.css?v=20261228-app">
 <style>
   .page{max-width:1120px; margin:0 auto; padding:24px 24px 56px}
   .bar{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:20px}
@@ -89,6 +95,8 @@
   .sheet-acts{display:flex; gap:8px; justify-content:flex-end; margin-top:16px}
 
   @media (max-width: 640px){
+    .bar .right{margin-left:0; width:100%; flex-wrap:wrap}
+    .search{min-width:0; flex:1 1 100%}
     .page{padding:16px 14px 40px}
     .bar h1{font-size:20px}
   }
@@ -117,7 +125,7 @@
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="../assets/common.js?v=20261224-v3"></script>
+<script src="../assets/common.js?v=20261228-app"></script>
 <script>
 const store = createSyncedStore('mailbox', createStore('puppy-mailbox', 'letters'));
 const STAMPS = ['💌','🐾','🌸','🫧','🌙','⭐️'];
@@ -167,7 +175,7 @@ function renderList(){
   if(!items.length){
     box.innerHTML = kw
       ? `<div class="empty">没有找到包含「${escapeHtml(state.keyword)}」的信。</div>`
-      : `<div class="empty"><span class="big">💌</span>信箱还是空的<br>点右上角「写一封信」，留下第一封吧</div>`;
+      : `<div class="empty"><span class="big">💌</span>信箱还是空的<br>点「写一封信」，留下第一封吧</div>`;
     return;
   }
   box.innerHTML = `<div class="letters">` + items.map(l => {

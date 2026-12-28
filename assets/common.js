@@ -11,16 +11,16 @@ window.LOVE_START = '2026-12-18';
 function renderNav(active, base){
   base = base || '';
   const items = [
-    {key:'travel',   name:'旅行足迹', href: base + 'travel/index.html'},
-    {key:'calendar', name:'恋爱日历', href: base + 'calendar/index.html'},
-    {key:'mailbox',  name:'信箱',     href: base + 'mailbox/index.html'},
-    {key:'memo',     name:'备忘录',   href: base + 'memo/index.html'},
+    {key:'travel',   name:'旅行足迹', ico:'🧳', short:'旅行', href: base + 'travel/index.html'},
+    {key:'calendar', name:'恋爱日历', ico:'📅', short:'日历', href: base + 'calendar/index.html'},
+    {key:'mailbox',  name:'信箱',     ico:'💌', short:'信箱', href: base + 'mailbox/index.html'},
+    {key:'memo',     name:'备忘录',   ico:'📝', short:'备忘', href: base + 'memo/index.html'},
   ];
   const days = daysTogether();
   return `<header class="site-nav">
     <a class="logo" href="${base}index.html"><b>🦌<i>❤️</i>🐶</b></a>
     <div class="links">
-      ${items.map(i => `<a href="${i.href}" class="${i.key===active?'active':''}">${i.name}</a>`).join('')}
+      ${items.map(i => `<a href="${i.href}" class="${i.key===active?'active':''}"><i class="ti">${i.ico}</i><span class="tl">${i.name}</span><span class="ts">${i.short}</span></a>`).join('')}
     </div>
     <div class="nav-right">
       <span class="who">${authorBadge('deer')}${authorBadge('dog')}</span>
@@ -719,3 +719,44 @@ function createSyncedStore(module, base){
   Sync.register(api);
   return api;
 }
+
+/* ============================================================
+   手机 App：离线缓存 + 安装到桌面
+   ============================================================ */
+var PWA = (function(){
+  var script = document.currentScript;
+  var root = script && script.src ? new URL('../', script.src) : null;
+  var deferred = null, listeners = [];
+  var standalone = function(){
+    return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  };
+  if(standalone()) document.documentElement.classList.add('is-app');
+
+  if(root && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register(new URL('sw.js', root).href, {scope: root.href}).catch(function(e){ console.warn('[App] 离线缓存未启用', e); });
+    });
+  }
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault(); deferred = e;
+    listeners.forEach(function(f){ f(true); });
+  });
+  window.addEventListener('appinstalled', function(){
+    deferred = null;
+    listeners.forEach(function(f){ f(false); });
+    toast('已安装到桌面 🎉 以后点图标就能打开');
+  });
+  return {
+    standalone: standalone,
+    canInstall: function(){ return !!deferred; },
+    onChange: function(f){ listeners.push(f); },
+    install: async function(){
+      if(!deferred) return false;
+      deferred.prompt();
+      var r = await deferred.userChoice;
+      deferred = null;
+      listeners.forEach(function(f){ f(false); });
+      return r && r.outcome === 'accepted';
+    }
+  };
+})();
