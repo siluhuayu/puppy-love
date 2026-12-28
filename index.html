@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
 <link rel="icon" type="image/png" href="icons/icon-96.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link data-page-node-id="3NJiwRc3V6vHFaCDBheEIO" rel="stylesheet" href="assets/common.css?v=20261228-app3">
+<link data-page-node-id="3NJiwRc3V6vHFaCDBheEIO" rel="stylesheet" href="assets/common.css?v=20261228-app4">
 <style data-page-node-id="y6ddncdhEZVZjgz9l9gAF9" data-pnid-children="Ms8fDdwHDTGNXw1tGCcWCw">
   body{
     background:
@@ -113,7 +113,7 @@
   <button class="ix" id="installX" title="先不装">×</button>
 </div>
 
-<script data-page-node-id="85oYyL5djh4S96ee9419Bi" src="assets/common.js?v=20261228-app3"></script>
+<script data-page-node-id="85oYyL5djh4S96ee9419Bi" src="assets/common.js?v=20261228-app4"></script>
 <script data-page-node-id="fn480BIzuHJBa5jTSY9WtA" data-pnid-children="KAaYn7iNYjmkZa5FXiBdpF">
   document.getElementById('nav').innerHTML = renderNav('', '');
   document.getElementById('days').textContent = daysTogether();
@@ -121,9 +121,10 @@
   (function(){
     var bar = document.getElementById('installBar');
     var closed = false;                                   /* × 只关这一次，不做任何长期记录 */
-    var show = function(){ bar.classList.toggle('show', !PWA.standalone() && !closed); document.body.classList.toggle('has-install-bar', bar.classList.contains('show')); };
+    /* 只在浏览器支持一键安装时出现，点了直接弹出系统安装窗口 */
+    var show = function(){ bar.classList.toggle('show', PWA.canInstall() && !PWA.standalone() && !closed); document.body.classList.toggle('has-install-bar', bar.classList.contains('show')); };
     PWA.onChange(show); show();
-    document.getElementById('installBtn').onclick = function(){ PWA.installOrGuide(); };
+    document.getElementById('installBtn').onclick = function(){ PWA.install(); };
     document.getElementById('installX').onclick = function(){ closed = true; show(); };
     try{ localStorage.removeItem('puppy-install-dismiss'); sessionStorage.removeItem('puppy-install-hide'); }catch(e){}
   })();

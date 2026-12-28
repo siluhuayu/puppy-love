@@ -746,56 +746,8 @@ var PWA = (function(){
     listeners.forEach(function(f){ f(false); });
     toast('已安装到桌面 🎉 以后点图标就能打开');
   });
-  /* 根据设备给出安装方法（没有一键安装时用） */
-  function env(){
-    var ua = navigator.userAgent || '';
-    if(/MicroMessenger/i.test(ua)) return 'wechat';
-    if(/\bQQ\/|MQQBrowser.*QQ\//i.test(ua)) return 'qq';
-    if(/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return /CriOS|FxiOS|EdgiOS/i.test(ua) ? 'ios-other' : 'ios';
-    if(/Android/i.test(ua)) return /Chrome\//i.test(ua) && !/EdgA|SamsungBrowser|HuaweiBrowser|MiuiBrowser|HeyTapBrowser|VivoBrowser|UCBrowser|baidu|Quark/i.test(ua) ? 'android-chrome' : 'android-other';
-    return 'desktop';
-  }
-  var GUIDE = {
-    'wechat': ['微信里不能直接安装', ['点右上角 <b>···</b>', '选「<b>在浏览器打开</b>」', '在浏览器里再点一次「安装到桌面」']],
-    'qq': ['QQ 里不能直接安装', ['点右上角 <b>···</b>', '选「<b>在浏览器打开</b>」', '在浏览器里再点一次「安装到桌面」']],
-    'ios': ['iPhone / iPad 用 Safari 安装', ['点屏幕底部的分享按钮 <b>⬆︎</b>', '往下滑，选「<b>添加到主屏幕</b>」', '点右上角「<b>添加</b>」']],
-    'ios-other': ['iPhone 需要用 Safari 安装', ['复制本页网址，用 <b>Safari</b> 打开', '点底部分享按钮 <b>⬆︎</b>', '选「<b>添加到主屏幕</b>」']],
-    'android-chrome': ['安卓 Chrome 安装', ['点右上角 <b>⋮</b>', '选「<b>安装应用</b>」或「<b>添加到主屏幕</b>」', '在弹窗里点「<b>安装</b>」']],
-    'android-other': ['安卓手机安装', ['推荐用 <b>Chrome</b> 打开本页，装好后和 App 一样', '或者点当前浏览器的菜单（<b>⋮ / ≡</b>）', '找「<b>添加到桌面 / 添加到主屏幕</b>」']],
-    'desktop': ['电脑上安装', ['用 <b>Chrome</b> 或 <b>Edge</b> 打开本页', '点地址栏右侧的安装图标 <b>⊕</b>（或菜单 ⋮ →「安装」）', '在弹窗里点「<b>安装</b>」']],
-  };
-  function guide(){
-    var old = document.getElementById('installGuide'); if(old) old.remove();
-    var g = GUIDE[env()], el = document.createElement('div');
-    el.className = 'sync-modal'; el.id = 'installGuide';
-    el.innerHTML = '<div class="sync-sheet" style="max-width:420px">'
-      + '<div class="sh-head"><b>📲 ' + g[0] + '</b><button class="sh-x" title="关闭">×</button></div>'
-      + '<div class="sh-body"><ol class="ig-steps">' + g[1].map(function(s){ return '<li>' + s + '</li>'; }).join('') + '</ol>'
-      + '<p class="sh-desc" style="margin:12px 0 0">装好后桌面会多一个 🦌❤️🐶 图标，点开就是全屏 App。每台设备都要各自装一次。</p>'
-      + '<div class="sh-acts"><button class="btn" id="igCopy">复制网址</button><button class="btn primary" id="igOk">知道了</button></div></div></div>';
-    document.body.appendChild(el);
-    var close = function(){ el.remove(); };
-    el.addEventListener('click', function(e){ if(e.target === el) close(); });
-    el.querySelector('.sh-x').onclick = close;
-    document.getElementById('igOk').onclick = close;
-    document.getElementById('igCopy').onclick = function(){
-      var u = location.origin + (root ? root.pathname : '/');
-      var ok = function(){ toast('网址已复制'); };
-      if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok, function(){ prompt('复制这个网址', u); });
-      else prompt('复制这个网址', u);
-    };
-  }
-
   return {
     standalone: standalone,
-    env: env,
-    guide: guide,
-    /* 有一键安装就直接装，否则弹出对应设备的安装步骤 */
-    installOrGuide: async function(){
-      if(standalone()){ toast('现在就是 App 啦 🎉'); return; }
-      if(deferred){ await this.install(); return; }
-      guide();
-    },
     canInstall: function(){ return !!deferred; },
     onChange: function(f){ listeners.push(f); },
     install: async function(){
