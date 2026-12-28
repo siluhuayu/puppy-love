@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
 <link rel="icon" type="image/png" href="icons/icon-96.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link data-page-node-id="3NJiwRc3V6vHFaCDBheEIO" rel="stylesheet" href="assets/common.css?v=20261228-app">
+<link data-page-node-id="3NJiwRc3V6vHFaCDBheEIO" rel="stylesheet" href="assets/common.css?v=20261228-app2">
 <style data-page-node-id="y6ddncdhEZVZjgz9l9gAF9" data-pnid-children="Ms8fDdwHDTGNXw1tGCcWCw">
   body{
     background:
@@ -77,7 +77,7 @@
     <img src="icons/icon-96.png" alt="">
     <div class="it"><b>装到手机桌面</b><span>像 App 一样点图标打开，没网也能看</span></div>
     <button class="btn primary sm" id="installBtn">安装</button>
-    <button class="ix" id="installX" title="不再提示">×</button>
+    <button class="ix" id="installX" title="先不装">×</button>
   </div>
 </div>
 
@@ -110,19 +110,27 @@
 
 
 
-<script data-page-node-id="85oYyL5djh4S96ee9419Bi" src="assets/common.js?v=20261228-app"></script>
+<div class="install-row"><button class="install-link" id="installLink">📲 安装到手机 / 电脑桌面</button></div>
+
+<script data-page-node-id="85oYyL5djh4S96ee9419Bi" src="assets/common.js?v=20261228-app2"></script>
 <script data-page-node-id="fn480BIzuHJBa5jTSY9WtA" data-pnid-children="KAaYn7iNYjmkZa5FXiBdpF">
   document.getElementById('nav').innerHTML = renderNav('', '');
   document.getElementById('days').textContent = daysTogether();
 
   (function(){
-    var bar = document.getElementById('installBar');
-    var KEY = 'puppy-install-dismiss';
-    var dismissed = function(){ return Date.now() - (+localStorage.getItem(KEY) || 0) < 7 * 86400000; };
-    var show = function(v){ bar.classList.toggle('show', !!v && !PWA.standalone() && !dismissed()); };
-    PWA.onChange(show); show(PWA.canInstall());
-    document.getElementById('installBtn').onclick = function(){ PWA.install(); };
-    document.getElementById('installX').onclick = function(){ localStorage.setItem(KEY, Date.now()); show(false); };
+    var bar = document.getElementById('installBar'), btn = document.getElementById('installBtn');
+    var KEY = 'puppy-install-hide';                       /* 只在本次打开期间隐藏，下次打开还会提示 */
+    var mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var show = function(){
+      var can = PWA.canInstall();
+      btn.textContent = can ? '安装' : '怎么装';
+      bar.classList.toggle('show', !PWA.standalone() && !sessionStorage.getItem(KEY) && (can || mobile));
+    };
+    PWA.onChange(show); show();
+    btn.onclick = function(){ PWA.installOrGuide(); };
+    document.getElementById('installX').onclick = function(){ sessionStorage.setItem(KEY, '1'); show(); };
+    document.getElementById('installLink').onclick = function(){ PWA.installOrGuide(); };
+    try{ localStorage.removeItem('puppy-install-dismiss'); }catch(e){}
   })();
 </script>
 
