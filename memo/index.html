@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
 <link rel="icon" type="image/png" href="../icons/icon-96.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
-<link rel="stylesheet" href="../assets/common.css?v=20261229-days2">
+<link rel="stylesheet" href="../assets/common.css?v=20261229-memo">
 <style>
   .page{max-width:1180px; margin:0 auto; padding:24px 24px 56px}
   .bar{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:18px}
@@ -21,7 +21,7 @@
   .seg button.on{background:#fff; color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(107,60,76,.12)}
 
   .cols{display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start}
-  .col{background:#fff; border:1px solid var(--line); border-radius:18px; overflow:hidden; box-shadow:0 4px 18px rgba(224,90,126,.06)}
+  .col{background:#fff; border:1px solid var(--line); border-radius:18px; box-shadow:0 4px 18px rgba(224,90,126,.06)}
   .col-head{padding:16px 18px; display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line)}
   .col.deer .col-head{background:linear-gradient(135deg,var(--deer-soft),#fff 70%); border-top:4px solid var(--deer)}
   .col.dog  .col-head{background:linear-gradient(135deg,var(--dog-soft),#fff 70%);  border-top:4px solid var(--dog)}
@@ -70,12 +70,23 @@
   .due.over{background:#fde8ea; color:#d9465f}
   .memo.done .due{background:var(--line-soft); color:var(--sub)}
   .pin-flag{font-size:11px}
-  .acts{display:flex; gap:2px; align-items:flex-start; opacity:0; transition:.15s; flex:none}
-  .memo:hover .acts, .memo.pinned .acts .pin{opacity:1}
-  .memo:hover .acts{opacity:1}
-  .acts button{border:none; background:transparent; cursor:pointer; font-size:12px; color:var(--sub); padding:3px 6px; border-radius:6px}
-  .acts button:hover{background:var(--line-soft); color:var(--text)}
-  .acts .del:hover{color:#d9465f; background:#fdf0f2}
+  /* 右上角「⋯」更多操作：点开才出现 置顶 / 编辑 / 删除 */
+  .memo, .note{position:relative}
+  .more-wrap{position:absolute; top:6px; right:6px; z-index:2}
+  .more{width:26px; height:26px; border:none; border-radius:8px; background:transparent; color:#c3aeb5; font-size:16px; line-height:1; cursor:pointer; letter-spacing:1px; opacity:0; transition:.15s; padding:0}
+  .memo:hover .more, .note:hover .more, .more-wrap.open .more{opacity:1}
+  .more:hover, .more-wrap.open .more{background:var(--line-soft); color:var(--text)}
+  .col-head{border-radius:17px 17px 0 0}
+  .menu.up{top:auto; bottom:30px}
+  .menu{display:none; position:absolute; top:30px; right:0; min-width:116px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:5px; box-shadow:0 12px 30px rgba(107,60,76,.16); animation:menuIn .12s ease-out}
+  .more-wrap.open .menu{display:block}
+  @keyframes menuIn{from{opacity:0; transform:translateY(-4px)} to{opacity:1; transform:none}}
+  .menu button{display:block; width:100%; text-align:left; border:none; background:none; padding:8px 10px; border-radius:8px; font-size:13px; color:var(--text); cursor:pointer; white-space:nowrap}
+  .menu button:hover{background:var(--line-soft)}
+  .menu .del{color:#d9465f}
+  .menu .del:hover{background:#fdf0f2}
+  .memo .mbody{padding-right:22px}
+  .note .txt, .note .ntitle{padding-right:22px}
   .sep{font-size:11px; color:var(--sub); margin:6px 2px 0; display:flex; align-items:center; gap:8px}
   .sep::after{content:""; flex:1; height:1px; background:var(--line)}
   .col .empty{padding:26px 12px}
@@ -108,8 +119,6 @@
   .note .ntitle{font-size:14px; font-weight:700; margin-bottom:3px; word-break:break-word}
   .note .txt{font-size:13.5px; line-height:1.75}
   .note .nfoot{display:flex; align-items:center; gap:8px; margin-top:6px; font-size:11px; color:var(--sub)}
-  .note .nfoot .acts{margin-left:auto}
-  .note:hover .acts{opacity:1}
   .note.edit-box{padding:12px}
   .note.edit-box input{width:100%; padding:7px 10px; border:1px solid var(--accent-line); border-radius:9px; font-size:13px; outline:none; margin-bottom:6px}
   .quick .qtitle{width:100%; padding:7px 11px; border-radius:10px; border:1px solid var(--line); font-size:13px; outline:none; margin-bottom:6px; background:#fffdfd; color:var(--text)}
@@ -117,7 +126,7 @@
   .seg[hidden]{display:none}
 
   @media (max-width: 860px){ .cols{grid-template-columns:1fr} }
-  @media (hover:none){ .acts{opacity:1} }
+  @media (hover:none){ .more{opacity:.85} }
 </style>
 </head>
 <body>
@@ -146,7 +155,7 @@
   <div class="cols" id="cols"></div>
 </div>
 
-<script src="../assets/common.js?v=20261229-days2"></script>
+<script src="../assets/common.js?v=20261229-memo"></script>
 <script>
 const store = createSyncedStore('memo', createStore('puppy-memo', 'memos'));
 const OWNERS = ['deer', 'dog'];
@@ -269,7 +278,7 @@ function noteHTML(m){
     + '<div class="txt">' + escapeHtml(m.text) + '</div>'
     + '<div class="nfoot">'
     + '<span>' + hm(m.createdAt) + (m.updatedAt ? ' · 已编辑' : '') + '</span>'
-    + '<span class="acts"><button class="pin">' + (m.pinned ? '取消置顶' : '置顶') + '</button><button class="edit">编辑</button><button class="del">删除</button></span>'
+    + '<div class="more-wrap"><button class="more" title="更多操作" aria-label="更多操作">⋯</button><div class="menu">' + '<button class="pin">' + (m.pinned ? '📌 取消置顶' : '📌 置顶') + '</button>' + '<button class="edit">✏️ 编辑</button><button class="del">🗑 删除</button></div></div>'
     + '</div></div>';
 }
 function renderNotes(o, mine){
@@ -311,9 +320,7 @@ function todoHTML(m){
     + (di ? '<span class="due ' + di.cls + '">⏰ ' + di.txt + '</span>' : '')
     + '<span>' + (m.done && m.doneAt ? '完成于 ' + fmtCreated(m.doneAt) : fmtCreated(m.createdAt)) + '</span>'
     + '</div></div>'
-    + '<div class="acts">'
-    + (m.done ? '' : '<button class="pin">' + (m.pinned ? '取消置顶' : '置顶') + '</button>')
-    + '<button class="edit">编辑</button><button class="del">删除</button></div>'
+    + '<div class="more-wrap"><button class="more" title="更多操作" aria-label="更多操作">⋯</button><div class="menu">' + (m.done ? '' : '<button class="pin">' + (m.pinned ? '📌 取消置顶' : '📌 置顶') + '</button>') + '<button class="edit">✏️ 编辑</button><button class="del">🗑 删除</button></div></div>'
     + '</div>';
 }
 function renderTodos(o, mine){
@@ -400,6 +407,20 @@ async function update(rec){
 document.getElementById('cols').addEventListener('click', async e => {
   const add = e.target.closest('.addbtn');
   if(add){ addMemo(add.dataset.owner); return; }
+  const moreBtn = e.target.closest('.more');
+  if(moreBtn){
+    const w = moreBtn.parentElement, open = !w.classList.contains('open');
+    document.querySelectorAll('.more-wrap.open').forEach(x => x.classList.remove('open'));
+    if(open){
+      w.classList.add('open');
+      const mn = w.querySelector('.menu'); mn.classList.remove('up');
+      const tab = document.querySelector('.site-nav .links');
+      const limit = (tab && getComputedStyle(tab).position === 'fixed') ? tab.getBoundingClientRect().top : innerHeight;
+      if(mn.getBoundingClientRect().bottom > limit - 8) mn.classList.add('up');
+    }
+    return;
+  }
+  document.querySelectorAll('.more-wrap.open').forEach(x => x.classList.remove('open'));
   const item = e.target.closest('.memo, .note');
   if(!item) return;
   const m = state.memos.find(x => x.id === item.dataset.id);
@@ -438,6 +459,11 @@ document.getElementById('cols').addEventListener('click', async e => {
     toast('已删除');
   }
 });
+
+document.addEventListener('click', e => {
+  if(!e.target.closest('.more-wrap')) document.querySelectorAll('.more-wrap.open').forEach(x => x.classList.remove('open'));
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape') document.querySelectorAll('.more-wrap.open').forEach(x => x.classList.remove('open')); });
 
 document.getElementById('cols').addEventListener('keydown', e => {
   if(e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
