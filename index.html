@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="🦌❤️🐶">
 <link rel="icon" type="image/png" href="icons/icon-96.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link data-page-node-id="3NJiwRc3V6vHFaCDBheEIO" rel="stylesheet" href="assets/common.css?v=20261228-photo">
+<link data-page-node-id="3NJiwRc3V6vHFaCDBheEIO" rel="stylesheet" href="assets/common.css?v=20261229-days2">
 <style data-page-node-id="y6ddncdhEZVZjgz9l9gAF9" data-pnid-children="Ms8fDdwHDTGNXw1tGCcWCw">
   body{
     background:
@@ -33,6 +33,24 @@
   .hero h1.brand-title i{display:inline-block; font-size:.8em; margin:0 4px; animation:beat 1.6s ease-in-out infinite}
   @keyframes beat{0%,100%{transform:scale(1)} 15%{transform:scale(1.18)} 30%{transform:scale(1)} 45%{transform:scale(1.1)}}
   .hero .tag.sign{font-size:18px; color:var(--accent-2); letter-spacing:3px; margin-bottom:16px; font-weight:500}
+  .count-grid{display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; max-width:760px; margin:22px auto 0}
+  .cnt-card{
+    position:relative; background:#fff; border:1px solid var(--accent-line); border-radius:18px; padding:14px 10px 12px;
+    display:flex; flex-direction:column; align-items:center; gap:2px; box-shadow:0 6px 20px rgba(224,90,126,.08);
+  }
+  .cnt-card .ci{font-size:22px; line-height:1.2}
+  .cnt-card .cl{font-size:12px; color:var(--sub)}
+  .cnt-card b{font-size:30px; line-height:1.15; color:var(--accent-2); font-weight:700; letter-spacing:-.5px}
+  .cnt-card .cu{font-size:12px; color:var(--sub); margin-top:-2px}
+  .cnt-card .cs{font-size:11px; color:#c3aeb5; margin-top:4px}
+  .cnt-card.deer{border-color:var(--deer-line); background:linear-gradient(180deg,var(--deer-soft),#fff 70%)}
+  .cnt-card.deer b{color:var(--deer-2)}
+  .cnt-card.dog{border-color:var(--dog-line); background:linear-gradient(180deg,var(--dog-soft),#fff 70%)}
+  .cnt-card.dog b{color:var(--dog-2)}
+  .cnt-card.today{animation:bdPulse 1.6s ease-in-out infinite}
+  .cnt-card.today b{font-size:20px; padding:6px 0 4px}
+  @keyframes bdPulse{50%{box-shadow:0 0 0 6px rgba(240,180,41,.25)}}
+  @media (max-width: 640px){ .count-grid{grid-template-columns:repeat(2, 1fr); gap:10px; padding:0 4px} .cnt-card b{font-size:26px} }
   .counter{
     display:inline-flex; align-items:baseline; gap:8px; margin:22px auto 0;
     background:#fff; border:1px solid var(--accent-line); border-radius:999px;
@@ -73,7 +91,12 @@
   <h1 class="brand-title">🦌<i>❤️</i>🐶</h1>
   <div class="tag sign">长长的人生，我们手牵手慢慢地走</div>
   <div data-page-node-id="m7ZWZeH5NDlhPmWJJUOuYn" class="who-row"><span data-page-node-id="mD4nxeT5RGSe2P3zPHo2Dq" class="author-badge deer">🦌 露宝</span><span data-page-node-id="vhqpaIrb7bHK66VEA2yXHZ">&amp;</span><span data-page-node-id="NtGkpKl5TNLckVShZjsF6u" class="author-badge dog">🐶 狗狗</span></div>
-  <div data-page-node-id="foYMz8CWCUgrM1kfFGPK9t" class="counter">在一起已经 <b data-page-node-id="61pupdESpCtUjYpfDub16L" id="days">0</b> 天啦</div>
+  <div class="count-grid">
+    <div class="cnt-card love"><span class="ci">💞</span><span class="cl">在一起</span><b id="days">0</b><span class="cu">天</span><span class="cs">2026.12.18</span></div>
+    <div class="cnt-card met"><span class="ci">🌱</span><span class="cl">认识</span><b id="metDays">0</b><span class="cu">天</span><span class="cs">2026.10.02</span></div>
+    <div class="cnt-card deer" id="bdDeer"></div>
+    <div class="cnt-card dog" id="bdDog"></div>
+  </div>
 
 </div>
 
@@ -113,10 +136,20 @@
   <button class="ix" id="installX" title="先不装">×</button>
 </div>
 
-<script data-page-node-id="85oYyL5djh4S96ee9419Bi" src="assets/common.js?v=20261228-photo"></script>
+<script data-page-node-id="85oYyL5djh4S96ee9419Bi" src="assets/common.js?v=20261229-days2"></script>
 <script data-page-node-id="fn480BIzuHJBa5jTSY9WtA" data-pnid-children="KAaYn7iNYjmkZa5FXiBdpF">
   document.getElementById('nav').innerHTML = renderNav('', '');
   document.getElementById('days').textContent = daysTogether();
+  document.getElementById('metDays').textContent = daysSince(window.MET_DAY);
+  ['deer', 'dog'].forEach(function(k){
+    var a = AUTHORS[k], nb = nextBirthday(window.BIRTHDAYS[k]), el = document.getElementById(k === 'deer' ? 'bdDeer' : 'bdDog');
+    if(nb.days === 0){
+      el.classList.add('today');
+      el.innerHTML = '<span class="ci">🎂</span><span class="cl">' + a.emoji + ' ' + a.name + '</span><b>生日快乐！</b><span class="cu">就是今天</span><span class="cs">' + nb.label + '</span>';
+    } else {
+      el.innerHTML = '<span class="ci">🎂</span><span class="cl">距离' + a.name + '生日</span><b>' + nb.days + '</b><span class="cu">天</span><span class="cs">' + nb.label + '</span>';
+    }
+  });
 
   (function(){
     var bar = document.getElementById('installBar');

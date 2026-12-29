@@ -5,6 +5,9 @@
 
 /* 恋爱纪念日（在一起的第一天，恋爱日历从这天开始） */
 window.LOVE_START = '2026-12-18';
+/* 认识的第一天 / 两个人的生日（月-日） */
+window.MET_DAY = '2026-10-02';
+window.BIRTHDAYS = { deer: '02-18', dog: '08-23' };   // 露宝 2.18，狗狗 8.23
 
 /* ---------- 顶部导航 ---------- */
 /* base: 当前页面到站点根目录的相对前缀，如 '../' 或 '../../' */
@@ -12,7 +15,7 @@ function renderNav(active, base){
   base = base || '';
   const items = [
     {key:'travel',   name:'旅行足迹', ico:'🧳', short:'旅行', href: base + 'travel/index.html'},
-    {key:'calendar', name:'恋爱日历', ico:'📅', short:'日历', href: base + 'calendar/index.html'},
+    {key:'calendar', name:'恋爱日历', ico:'<span class="cal-icon mini"><b>12月</b><i>18</i></span>', short:'日历', href: base + 'calendar/index.html'},
     {key:'mailbox',  name:'信箱',     ico:'💌', short:'信箱', href: base + 'mailbox/index.html'},
     {key:'memo',     name:'备忘录',   ico:'📝', short:'备忘', href: base + 'memo/index.html'},
   ];
@@ -34,6 +37,27 @@ function daysTogether(){
   const start = new Date(window.LOVE_START + 'T00:00:00');
   const today = new Date(); today.setHours(0,0,0,0);
   return Math.max(0, Math.round((today - start) / 86400000) + 1);
+}
+
+/* 从某天起算第几天（当天算第 1 天） */
+function daysSince(dateStr){
+  const start = new Date(dateStr + 'T00:00:00');
+  const today = new Date(); today.setHours(0,0,0,0);
+  return Math.max(0, Math.round((today - start) / 86400000) + 1);
+}
+/* 距离下一个生日还有几天（今天就是生日返回 0） */
+function nextBirthday(mmdd){
+  const today = new Date(); today.setHours(0,0,0,0);
+  const [m, d] = mmdd.split('-').map(Number);
+  let next = new Date(today.getFullYear(), m - 1, d);
+  if(next < today) next = new Date(today.getFullYear() + 1, m - 1, d);
+  return { days: Math.round((next - today) / 86400000), date: next, label: m + '月' + d + '日' };
+}
+/* 某天是不是谁的生日：返回 'deer' / 'dog' / '' */
+function birthdayOf(dateStr){
+  const md = dateStr.slice(5);
+  for(const k in window.BIRTHDAYS) if(window.BIRTHDAYS[k] === md) return k;
+  return '';
 }
 
 /* ---------- IndexedDB 存储（每个模块一个独立库） ---------- */

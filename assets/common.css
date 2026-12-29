@@ -282,3 +282,8 @@ body.has-install-bar{padding-bottom:96px}
 }
 .pick-row .cam-btn span{font-size:12px; font-weight:600}
 .pick-row .cam-btn:hover, .pick-row .cam-btn:active, .pick-row .dropzone:active{border-color:var(--accent-3); background:var(--accent-soft)}
+/* 底部标签栏里的小日历图标（和首页一样的 12.18） */
+.cal-icon.mini{width:20px; height:21px; border-radius:4px; box-shadow:none; display:inline-flex; vertical-align:middle}
+.cal-icon.mini b{font-size:6px; line-height:7px; letter-spacing:0; font-style:normal}
+.cal-icon.mini i{font-size:11px; letter-spacing:-.3px}
+.site-nav .links a .ti .cal-icon.mini{margin:0 auto}

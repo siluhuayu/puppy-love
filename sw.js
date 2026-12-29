@@ -2,7 +2,7 @@
    - 页面：优先联网取最新，断网时用缓存
    - 脚本 / 样式 / 地图数据 / 图标：先用缓存秒开，后台悄悄更新
    - 同步用的 GitHub 接口不经过这里，照常联网 */
-const VERSION = '20261228-photo';
+const VERSION = '20261229-days2';
 const CACHE = 'puppy-love-' + VERSION;
 const PAGES = [
   './', './index.html', './manifest.webmanifest',
